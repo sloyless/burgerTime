@@ -106,48 +106,55 @@ export async function fetchLatestReviewsAfter(
 }
 
 export type ResolvePageCursorResult = {
+  /** Start cursors found along the way, keyed by page. */
   discoveredCursors: Map<number, string>;
   startCursor: ReviewPageCursor | undefined;
 };
 
-function encodedCursorForPage(
+/**
+ * Where a page starts: from the URL, from pages seen earlier, or, when jumping
+ * ahead, by reading on from the nearest page already known.
+ */
+export async function resolveReviewPageStartCursor(
   page: number,
-  afterParam?: string,
-  storedCursors?: Map<number, string>
-): string | undefined {
-  if (page <= 1) return undefined;
-  if (afterParam) return afterParam;
-  return storedCursors?.get(page);
-}
-
-/** Resolves start cursor from URL `after` or stored cursors (no multi-page Firestore walk). */
-export function resolveReviewPageStartCursor(
-  page: number,
-  _pageSize: number,
+  pageSize: number,
   options?: {
     afterParam?: string;
     storedCursors?: Map<number, string>;
   }
-): ResolvePageCursorResult {
+): Promise<ResolvePageCursorResult> {
   const discoveredCursors = new Map<number, string>();
+  const decode = (encoded: string | undefined) =>
+    (encoded && decodeReviewPageCursor(encoded)) || undefined;
 
-  if (page <= 1) {
-    return { startCursor: undefined, discoveredCursors };
+  const fromUrl = page > 1 ? decode(options?.afterParam) : undefined;
+  if (fromUrl) return { startCursor: fromUrl, discoveredCursors };
+
+  let knownPage = 1;
+  let startCursor: ReviewPageCursor | undefined;
+  for (const [storedPage, encoded] of options?.storedCursors ?? []) {
+    if (storedPage <= knownPage || storedPage > page) continue;
+    const cursor = decode(encoded);
+    if (!cursor) continue;
+    knownPage = storedPage;
+    startCursor = cursor;
   }
 
-  const encoded = encodedCursorForPage(
-    page,
-    options?.afterParam,
-    options?.storedCursors
-  );
-  if (encoded) {
-    const decoded = decodeReviewPageCursor(encoded);
-    if (decoded) {
-      return { startCursor: decoded, discoveredCursors };
+  while (knownPage < page) {
+    const { items, nextPageCursor } = await fetchLatestReviewsAfter(
+      pageSize,
+      startCursor
+    );
+    if (items.length < pageSize || !nextPageCursor) {
+      // Past the last page.
+      return { startCursor: undefined, discoveredCursors };
     }
+    knownPage += 1;
+    startCursor = nextPageCursor;
+    discoveredCursors.set(knownPage, encodeReviewPageCursor(nextPageCursor));
   }
 
-  return { startCursor: undefined, discoveredCursors };
+  return { startCursor, discoveredCursors };
 }
 
 export async function fetchLatestReviewsPage(
@@ -158,12 +165,14 @@ export async function fetchLatestReviewsPage(
     storedCursors?: Map<number, string>;
   }
 ): Promise<LatestReviewsPageResult & ResolvePageCursorResult> {
-  const safePage = Math.max(1, page);
-  const { startCursor, discoveredCursors } = resolveReviewPageStartCursor(
-    safePage,
+  const { startCursor, discoveredCursors } = await resolveReviewPageStartCursor(
+    page,
     pageSize,
     options
   );
+  if (page > 1 && !startCursor) {
+    return { items: [], nextPageCursor: null, discoveredCursors, startCursor };
+  }
   const pageResult = await fetchLatestReviewsAfter(pageSize, startCursor);
   return { ...pageResult, discoveredCursors, startCursor };
 }

@@ -62,7 +62,7 @@ function burgersFromInitial(initial: HomePageInitialData): {
 
 function useInitialHomePage(initialHome: HomePageInitialData | null) {
   const router = useRouter();
-  const requestedPage = Number(router.query.page) || 1;
+  const requestedPage = Math.floor(Number(router.query.page)) || 1;
   const afterParam =
     typeof router.query.after === 'string' ? router.query.after : undefined;
   const useServerPageOne =
@@ -127,24 +127,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
     if (!router.isReady) return;
 
     const page = Math.max(1, requestedPage);
-    if (page <= 1 || afterParam) return;
-
-    const cursor =
-      pageCursorsRef.current.get(page) ?? readStoredPageCursors().get(page);
-
-    if (cursor) {
-      void router.replace(
-        { pathname: '/', query: { page: String(page), after: cursor } },
-        undefined,
-        { shallow: true }
-      );
-    }
-  }, [router.isReady, requestedPage, afterParam, router]);
-
-  useEffect(() => {
-    if (!router.isReady) return;
-
-    const page = Math.max(1, requestedPage);
 
     if (reloadToken === 0 && page <= 1 && !afterParam && initialHome) {
       if (shownServerHomeRef.current !== initialHome) {
@@ -162,16 +144,8 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
     }
     shownServerHomeRef.current = null;
 
-    if (page > 1 && !afterParam) {
-      const cursor =
-        pageCursorsRef.current.get(page) ?? readStoredPageCursors().get(page);
-      if (!cursor) {
-        void router.replace('/', undefined, { shallow: true });
-        return;
-      }
-    }
-
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the skeleton while a page loads
     setLoading(true);
     setLoadError(false);
 
@@ -205,20 +179,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
           pageCursorsRef.current.set(cursorPage, cursor);
         }
         writeStoredPageCursors(pageCursorsRef.current);
-
-        if (page > 1 && !afterParam) {
-          const cursorForPage = pageCursorsRef.current.get(page);
-          if (cursorForPage) {
-            void router.replace(
-              {
-                pathname: '/',
-                query: { page: String(page), after: cursorForPage },
-              },
-              undefined,
-              { shallow: true }
-            );
-          }
-        }
 
         if (data.count > 0 && page > data.totalPages) {
           void router.replace(

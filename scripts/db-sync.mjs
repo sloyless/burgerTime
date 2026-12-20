@@ -5,11 +5,7 @@
  *   yarn db:sync              # dry run (totals only; meta not written)
  *   yarn db:sync -- --apply     # update totals + rebuild meta
  */
-import {
-  burgerFromDoc,
-  fetchAllBurgers,
-  getDb,
-} from './lib/admin-init.mjs';
+import { burgerFromDoc, fetchAllBurgers, getDb } from './lib/admin-init.mjs';
 import { rebuildSiteMetaAdmin } from './lib/rebuild-site-meta.mjs';
 import { calculateScore } from './lib/scoring.mjs';
 
@@ -61,5 +57,3 @@ console.log('Rebuilding meta docs…');
 const stats = await rebuildSiteMetaAdmin(burgers);
 console.log('Done.');
 console.log(`  searchIndex: ${stats.searchChunks} chunk(s)`);
-console.log(`  sitemap: ${stats.sitemapUrls} URL(s)`);
-console.log('\nRun `yarn generate:sitemap` before deploy to sync public/sitemap.xml.');

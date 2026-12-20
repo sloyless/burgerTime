@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  deleteField,
-  doc,
-  type DocumentData,
-  Timestamp,
-  updateDoc,
-} from 'firebase/firestore';
+import { type DocumentData, Timestamp } from 'firebase/firestore';
 import { App, Form } from 'antd';
 
 import Button from 'components/Button';
@@ -25,13 +19,8 @@ import {
   dateInputValueToUtcDate,
   timestampToDateInputValue,
 } from 'functions';
-import { burgerImageReferencesEqual } from 'libs/burgerPhotoRefs';
-import { syncCollectionSummaryAfterUpdate } from 'libs/collectionSummary';
-import { syncSearchIndexAfterUpdate } from 'libs/searchIndex';
-import { syncSitemapAfterUpdate } from 'libs/sitemap';
+import { updateBurger } from 'libs/saveBurger';
 import { deleteReplacedBurgerPhotoAfterSave } from 'libs/storage';
-import { database } from 'utils/firebase';
-import type { Burger } from 'utils/types';
 import { allocateBurgerSlug } from 'utils/burgerSlug';
 
 type Props = {
@@ -114,10 +103,7 @@ function BurgerEditForm({
         burgerId
       );
 
-      const beforeBurger = { ...(initial as Burger), id: burgerId };
-      const total = calculateScore(draft);
-
-      await updateDoc(doc(database, 'burgers', burgerId), {
+      await updateBurger(burgerId, {
         address: values.address,
         appearance: values.appearance,
         bun: values.bun,
@@ -132,47 +118,14 @@ function BurgerEditForm({
         sauceNA: values.sauceNA,
         slug,
         timestamp: Timestamp.fromDate(parsedDate),
-        total,
+        total: calculateScore(draft),
         veg: values.veg,
         vegNA: values.vegNA,
         venue: values.venue,
         ...(image ? { image } : {}),
         ...(imageCard ? { imageCard } : {}),
-        // The medium copy belongs to the old photo.
-        ...(image && !burgerImageReferencesEqual(image, initial.image)
-          ? { imageMedium: deleteField() }
-          : {}),
       });
 
-      const afterBurger: Burger = {
-        ...beforeBurger,
-        address: values.address,
-        appearance: values.appearance,
-        bun: values.bun,
-        burgerName: values.burgerName,
-        cheese: values.cheese,
-        cheeseNA: values.cheeseNA,
-        cookType: values.cookType,
-        meat: values.meat,
-        notes: values.notes,
-        price: values.price,
-        sauce: values.sauce,
-        sauceNA: values.sauceNA,
-        slug,
-        timestamp: Timestamp.fromDate(parsedDate),
-        total,
-        veg: values.veg,
-        vegNA: values.vegNA,
-        venue: values.venue,
-        image: image ?? beforeBurger.image,
-        imageCard: imageCard ?? beforeBurger.imageCard,
-      };
-
-      await syncCollectionSummaryAfterUpdate(beforeBurger, afterBurger);
-      await Promise.all([
-        syncSearchIndexAfterUpdate(afterBurger),
-        syncSitemapAfterUpdate(afterBurger),
-      ]);
       await deleteReplacedBurgerPhotoAfterSave(
         initialValues.image,
         image,

@@ -8,6 +8,7 @@ type RatingInputProps = {
   description: string;
   fieldKey: BurgerRatingKey;
   form: FormInstance<BurgerFormValues>;
+  label: string;
   na: boolean;
   naField: 'cheeseNA' | 'vegNA' | 'sauceNA';
   onNAToggle: () => void;
@@ -20,6 +21,7 @@ function OptionalRatingInput({
   description,
   fieldKey,
   form,
+  label,
   na,
   naField,
   onNAToggle,
@@ -41,6 +43,7 @@ function OptionalRatingInput({
 
   return (
     <BurgerOptionalRateField
+      label={label}
       na={na}
       onNAToggle={onNAToggle}
       value={value}
@@ -105,6 +108,7 @@ function OptionalRatingFormItem({
           description={field.description}
           fieldKey={field.key}
           form={form}
+          label={field.label}
           na={na}
           naField={naField}
           onNotifyValuesChange={onNotifyValuesChange}

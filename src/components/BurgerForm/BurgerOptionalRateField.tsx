@@ -7,6 +7,8 @@ import BurgerRateField from 'components/BurgerRateField';
 type Props = {
   children?: ReactNode;
   disabled?: boolean;
+  /** What is being rated, for screen readers. */
+  label: string;
   na: boolean;
   onNAToggle: () => void;
   onChange?: (value: number) => void;
@@ -16,6 +18,7 @@ type Props = {
 function BurgerOptionalRateField({
   children,
   disabled = false,
+  label,
   na,
   onNAToggle,
   onChange,
@@ -41,6 +44,7 @@ function BurgerOptionalRateField({
         </button>
         <div className={na ? 'opacity-50' : undefined}>
           <BurgerRateField
+            label={label}
             disabled={disabled}
             value={value}
             onChange={onChange}

@@ -1,4 +1,5 @@
-import * as admin from 'firebase-admin';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 import { getFirebaseProjectId } from 'utils/firebaseProjectId';
 
@@ -7,7 +8,7 @@ import { getFirebaseProjectId } from 'utils/firebaseProjectId';
  * @see https://github.com/firebase/firebase-tools/issues/8244
  */
 try {
-  admin.initializeApp({ projectId: getFirebaseProjectId() });
+  initializeApp({ projectId: getFirebaseProjectId() });
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   if (!message.includes('already exists')) {
@@ -17,5 +18,5 @@ try {
 
 /** Import only from server code (e.g. `getServerSideProps`), never from client components. */
 export function getAdminFirestore() {
-  return admin.firestore();
+  return getFirestore();
 }

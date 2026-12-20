@@ -201,7 +201,9 @@ function BurgerFormFields({
                           label={field.label}
                           rules={[ratingRule(field.label)]}
                         >
-                          <BurgerRateField>{field.description}</BurgerRateField>
+                          <BurgerRateField label={field.label}>
+                            {field.description}
+                          </BurgerRateField>
                         </Form.Item>
                       )}
                     </Col>
@@ -234,7 +236,7 @@ function BurgerFormFields({
                   label="Price level"
                   className="[&_.ant-form-item-control]:max-w-none"
                 >
-                  <BurgerRateField isValue>
+                  <BurgerRateField isValue label="Price level">
                     <p className="mb-0!">Does not affect the score.</p>
                     <BurgerPriceLegend />
                   </BurgerRateField>

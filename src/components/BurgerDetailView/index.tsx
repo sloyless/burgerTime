@@ -147,6 +147,7 @@ function BurgerDetailView({ burger, score }: Readonly<Props>) {
                         </p>
                       ) : (
                         <BurgerRateField
+                          label={field.label}
                           disabled
                           value={burger[field.key] ?? 0}
                         >
@@ -176,7 +177,12 @@ function BurgerDetailView({ burger, score }: Readonly<Props>) {
               <Col xs={24} md={12}>
                 <Space orientation="vertical" size={4} className="w-full">
                   <Typography.Text strong>Price level</Typography.Text>
-                  <BurgerRateField disabled isValue value={burger.price ?? 0}>
+                  <BurgerRateField
+                    label="Price level"
+                    disabled
+                    isValue
+                    value={burger.price ?? 0}
+                  >
                     <p className="mb-0!">Does not affect the rating.</p>
                     <BurgerPriceLegend />
                   </BurgerRateField>

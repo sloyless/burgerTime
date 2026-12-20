@@ -61,3 +61,19 @@ test('the intro and id prefix are optional', () => {
   expect(screen.getByText(/5-star scale/)).toBeInTheDocument();
   expect(screen.getByLabelText('Venue')).toHaveAttribute('id', 'edit-venue');
 });
+
+test('screen readers hear what each set of stars is for', () => {
+  render(<Fields />);
+  const groups = screen.getAllByRole('radiogroup');
+  const names = [
+    'Appearance',
+    'Bun',
+    'Meat',
+    'Cheese',
+    'Vegetables',
+    'Sauces',
+    'Price level',
+  ];
+  expect(groups).toHaveLength(names.length);
+  names.forEach((name, i) => expect(groups[i]).toHaveAccessibleName(name));
+});

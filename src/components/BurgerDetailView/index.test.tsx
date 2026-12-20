@@ -55,3 +55,19 @@ test('works without a photo, date or cook type', () => {
   expect(container.querySelector('time')).toBeNull();
   expect(screen.getByText('Unknown')).toBeInTheDocument();
 });
+
+test('screen readers hear what each set of stars is for', () => {
+  render(<BurgerDetailView burger={makeBurger()} score={75} />);
+  const groups = screen.getAllByRole('radiogroup');
+  const names = [
+    'Appearance',
+    'Bun',
+    'Meat',
+    'Cheese',
+    'Vegetables',
+    'Sauces',
+    'Price level',
+  ];
+  expect(groups).toHaveLength(names.length);
+  names.forEach((name, i) => expect(groups[i]).toHaveAccessibleName(name));
+});

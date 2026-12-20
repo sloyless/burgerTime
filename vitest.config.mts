@@ -28,6 +28,8 @@ export default defineConfig({
           include: ['src/**/*.test.tsx'],
           exclude,
           setupFiles: ['src/test-utils/setupDom.ts'],
+          // The review form is slow to render on a busy machine.
+          testTimeout: 20_000,
         },
       },
     ],

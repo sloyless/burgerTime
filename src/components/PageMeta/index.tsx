@@ -84,7 +84,11 @@ function PageMeta({
       ) : null}
       {type === 'article' && author?.sameAs
         ? author.sameAs.map((profileUrl) => (
-            <meta key={profileUrl} property="article:author" content={profileUrl} />
+            <meta
+              key={profileUrl}
+              property="article:author"
+              content={profileUrl}
+            />
           ))
         : null}
 

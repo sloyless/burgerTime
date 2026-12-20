@@ -75,11 +75,8 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      - name: Typecheck and lint
+      - name: Typecheck, lint and test
         run: yarn ci
-
-      - name: Generate sitemap
-        run: yarn generate:sitemap
 
       - name: Force webpack for Firebase `next build`
         run: bash scripts/wrap-next-bin-for-hosting.sh

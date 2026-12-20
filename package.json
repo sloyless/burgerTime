@@ -7,18 +7,20 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "generate:sitemap": "node scripts/generate-sitemap.mjs",
+    "backfill:photos": "node scripts/backfill-burger-photos.mjs",
     "backfill:totals": "node scripts/backfill-burger-totals.mjs",
     "rebuild:meta": "node scripts/rebuild-site-meta.mjs",
     "db:sync": "node scripts/db-sync.mjs",
-    "deploy": "yarn generate:sitemap && bash scripts/wrap-next-bin-for-hosting.sh && yarn build && firebase deploy --only hosting",
-    "ci": "yarn tsc && yarn lint",
+    "deploy": "bash scripts/wrap-next-bin-for-hosting.sh && yarn build && firebase deploy --only hosting",
+    "test": "vitest run",
+    "ci": "yarn tsc && yarn lint && yarn test",
     "validate": "yarn format && yarn tsc && yarn lint",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write './**/*.{js,jsx,ts,tsx,scss,md,json}' --config ./prettier.config.js",
     "tsc": "npx tsc --noEmit"
   },
   "dependencies": {
+    "@ant-design/cssinjs": "^2.1.2",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
@@ -35,8 +37,7 @@
     "react-dom": "^19.3.0",
     "react-dropzone": "^14.3.8",
     "sharp": "^0.35.4",
-    "typescript": "^6.0.3",
-    "uuid": "^14.0.2"
+    "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",
@@ -54,9 +55,10 @@
     "postcss": "^8.5.28",
     "prettier": "^3.9.6",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "sass": "^1.104.0",
     "tailwindcss": "^4.3.3",
-    "typescript-eslint": "^8.46.3"
+    "typescript-eslint": "^8.46.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "browserslist": {
     "production": [

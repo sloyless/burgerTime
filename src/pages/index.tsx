@@ -17,7 +17,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faStar } from '@fortawesome/free-solid-svg-icons';
 import HomeBurgerStats from 'components/HomeBurgerStats';
 import SiteWordmark from 'components/SiteWordmark';
-import { fetchHomePageData } from 'libs/burgerQueries';
 import {
   HOME_PAGE_SIZE,
   type HomePageInitialData,
@@ -28,7 +27,7 @@ import {
   readStoredPageCursors,
   writeStoredPageCursors,
 } from 'libs/reviewPageCursorStorage';
-import { getBurgerPath } from 'utils/burgerSlug';
+import { getBurgerPath } from 'utils/burgerPaths';
 import {
   buildTopTenPathLookup,
   isBurgerInTopTenLookup,
@@ -63,7 +62,7 @@ function burgersFromInitial(initial: HomePageInitialData): {
 
 function useInitialHomePage(initialHome: HomePageInitialData | null) {
   const router = useRouter();
-  const requestedPage = Number(router.query.page) || 1;
+  const requestedPage = Math.floor(Number(router.query.page)) || 1;
   const afterParam =
     typeof router.query.after === 'string' ? router.query.after : undefined;
   const useServerPageOne =
@@ -97,7 +96,8 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
   >(() => seeded?.listPagination);
   const pageCursorsRef = useRef<Map<number, string>>(new Map());
   const cursorsHydratedRef = useRef(false);
-  const skippedInitialClientFetchRef = useRef(false);
+  /** Server-rendered page 1 currently on screen, if any. */
+  const shownServerHomeRef = useRef(seeded);
 
   const totalPages = Math.max(1, Math.ceil(totalReviews / PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
@@ -127,46 +127,25 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
     if (!router.isReady) return;
 
     const page = Math.max(1, requestedPage);
-    if (page <= 1 || afterParam) return;
 
-    const cursor =
-      pageCursorsRef.current.get(page) ?? readStoredPageCursors().get(page);
-
-    if (cursor) {
-      void router.replace(
-        { pathname: '/', query: { page: String(page), after: cursor } },
-        undefined,
-        { shallow: true }
-      );
-    }
-  }, [router.isReady, requestedPage, afterParam, router]);
-
-  useEffect(() => {
-    if (!router.isReady) return;
-
-    const page = Math.max(1, requestedPage);
-
-    if (
-      reloadToken === 0 &&
-      page <= 1 &&
-      !afterParam &&
-      initialHome &&
-      !skippedInitialClientFetchRef.current
-    ) {
-      skippedInitialClientFetchRef.current = true;
+    if (reloadToken === 0 && page <= 1 && !afterParam && initialHome) {
+      if (shownServerHomeRef.current !== initialHome) {
+        shownServerHomeRef.current = initialHome;
+        const burgers = burgersFromInitial(initialHome);
+        setPageItems(burgers.pageItems);
+        setTopTenBurgers(burgers.topTen);
+        setCollectionStats(initialHome.stats);
+        setTotalReviews(initialHome.count);
+        setListPagination(initialHome.listPagination);
+        setLoadError(false);
+        setLoading(false);
+      }
       return;
     }
-
-    if (page > 1 && !afterParam) {
-      const cursor =
-        pageCursorsRef.current.get(page) ?? readStoredPageCursors().get(page);
-      if (!cursor) {
-        void router.replace('/', undefined, { shallow: true });
-        return;
-      }
-    }
+    shownServerHomeRef.current = null;
 
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the skeleton while a page loads
     setLoading(true);
     setLoadError(false);
 
@@ -179,8 +158,18 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
 
     void (async () => {
       try {
+        // Page 1 is server-rendered, so most visits never need Firestore.
+        const { fetchHomePageData } = await import('libs/burgerQueries');
         const data = await fetchHomePageData(page, PAGE_SIZE, {
           afterParam,
+          overview:
+            initialHome && reloadToken === 0
+              ? {
+                  count: initialHome.count,
+                  stats: initialHome.stats,
+                  topTen: burgersFromInitial(initialHome).topTen,
+                }
+              : undefined,
           storedCursors: pageCursorsRef.current,
         });
 
@@ -190,20 +179,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
           pageCursorsRef.current.set(cursorPage, cursor);
         }
         writeStoredPageCursors(pageCursorsRef.current);
-
-        if (page > 1 && !afterParam) {
-          const cursorForPage = pageCursorsRef.current.get(page);
-          if (cursorForPage) {
-            void router.replace(
-              {
-                pathname: '/',
-                query: { page: String(page), after: cursorForPage },
-              },
-              undefined,
-              { shallow: true }
-            );
-          }
-        }
 
         if (data.count > 0 && page > data.totalPages) {
           void router.replace(
@@ -353,6 +328,7 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
                 <li key={burger.id} className="text-stone-800">
                   <Link
                     href={getBurgerPath(burger)}
+                    prefetch={false}
                     className="block hover:text-brand-700"
                   >
                     <span className="font-venue">{burger.venue}</span>

@@ -11,7 +11,7 @@ import Bone from 'components/Skeleton/Bone';
 import { searchBurgers } from 'libs/burgerQueries';
 import { Layout } from 'layout';
 import type { Burger } from 'utils/types';
-import { getBurgerPath } from 'utils/burgerSlug';
+import { getBurgerPath } from 'utils/burgerPaths';
 
 const { Search } = Input;
 

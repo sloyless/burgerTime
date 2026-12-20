@@ -1,10 +1,8 @@
 import {
   collection,
-  doc,
   documentId,
   type DocumentData,
   getCountFromServer,
-  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -12,21 +10,11 @@ import {
   type QueryDocumentSnapshot,
   startAfter,
   Timestamp,
-  where,
 } from 'firebase/firestore';
 
 import { database } from 'utils/firebase';
 import type { Burger } from 'utils/types';
-import {
-  extractLegacyDocumentIdFromSlug,
-  looksLikeFirestoreDocumentId,
-} from 'utils/burgerSlug';
 
-import {
-  cacheBurgerDocId,
-  getCachedBurgerDocId,
-} from './burgerSlugResolveCache';
-import { burgerMatchesUrlSegment } from './burgerMatchesUrlSegment';
 import {
   decodeReviewPageCursor,
   encodeReviewPageCursor,
@@ -118,48 +106,55 @@ export async function fetchLatestReviewsAfter(
 }
 
 export type ResolvePageCursorResult = {
+  /** Start cursors found along the way, keyed by page. */
   discoveredCursors: Map<number, string>;
   startCursor: ReviewPageCursor | undefined;
 };
 
-function encodedCursorForPage(
+/**
+ * Where a page starts: from the URL, from pages seen earlier, or, when jumping
+ * ahead, by reading on from the nearest page already known.
+ */
+export async function resolveReviewPageStartCursor(
   page: number,
-  afterParam?: string,
-  storedCursors?: Map<number, string>
-): string | undefined {
-  if (page <= 1) return undefined;
-  if (afterParam) return afterParam;
-  return storedCursors?.get(page);
-}
-
-/** Resolves start cursor from URL `after` or stored cursors (no multi-page Firestore walk). */
-export function resolveReviewPageStartCursor(
-  page: number,
-  _pageSize: number,
+  pageSize: number,
   options?: {
     afterParam?: string;
     storedCursors?: Map<number, string>;
   }
-): ResolvePageCursorResult {
+): Promise<ResolvePageCursorResult> {
   const discoveredCursors = new Map<number, string>();
+  const decode = (encoded: string | undefined) =>
+    (encoded && decodeReviewPageCursor(encoded)) || undefined;
 
-  if (page <= 1) {
-    return { startCursor: undefined, discoveredCursors };
+  const fromUrl = page > 1 ? decode(options?.afterParam) : undefined;
+  if (fromUrl) return { startCursor: fromUrl, discoveredCursors };
+
+  let knownPage = 1;
+  let startCursor: ReviewPageCursor | undefined;
+  for (const [storedPage, encoded] of options?.storedCursors ?? []) {
+    if (storedPage <= knownPage || storedPage > page) continue;
+    const cursor = decode(encoded);
+    if (!cursor) continue;
+    knownPage = storedPage;
+    startCursor = cursor;
   }
 
-  const encoded = encodedCursorForPage(
-    page,
-    options?.afterParam,
-    options?.storedCursors
-  );
-  if (encoded) {
-    const decoded = decodeReviewPageCursor(encoded);
-    if (decoded) {
-      return { startCursor: decoded, discoveredCursors };
+  while (knownPage < page) {
+    const { items, nextPageCursor } = await fetchLatestReviewsAfter(
+      pageSize,
+      startCursor
+    );
+    if (items.length < pageSize || !nextPageCursor) {
+      // Past the last page.
+      return { startCursor: undefined, discoveredCursors };
     }
+    knownPage += 1;
+    startCursor = nextPageCursor;
+    discoveredCursors.set(knownPage, encodeReviewPageCursor(nextPageCursor));
   }
 
-  return { startCursor: undefined, discoveredCursors };
+  return { startCursor, discoveredCursors };
 }
 
 export async function fetchLatestReviewsPage(
@@ -170,12 +165,14 @@ export async function fetchLatestReviewsPage(
     storedCursors?: Map<number, string>;
   }
 ): Promise<LatestReviewsPageResult & ResolvePageCursorResult> {
-  const safePage = Math.max(1, page);
-  const { startCursor, discoveredCursors } = resolveReviewPageStartCursor(
-    safePage,
+  const { startCursor, discoveredCursors } = await resolveReviewPageStartCursor(
+    page,
     pageSize,
     options
   );
+  if (page > 1 && !startCursor) {
+    return { items: [], nextPageCursor: null, discoveredCursors, startCursor };
+  }
   const pageResult = await fetchLatestReviewsAfter(pageSize, startCursor);
   return { ...pageResult, discoveredCursors, startCursor };
 }
@@ -256,27 +253,39 @@ export type HomePageData = {
   totalPages: number;
 };
 
+/** Parts of the home page that are the same on every page of the list. */
+export type HomePageOverview = Pick<HomePageData, 'count' | 'stats' | 'topTen'>;
+
+async function fetchHomePageOverview(): Promise<HomePageOverview> {
+  const [summary, topTen] = await Promise.all([
+    fetchCollectionSummaryDoc(),
+    fetchTopTenBurgers(),
+  ]);
+  return {
+    count: summary
+      ? totalReviewCountFromSummary(summary)
+      : await fetchBurgerReviewCount(),
+    stats: summary ? summaryDocToStats(summary) : null,
+    topTen,
+  };
+}
+
 export async function fetchHomePageData(
   page: number,
   pageSize: number,
   options?: {
     afterParam?: string;
+    /** Already loaded with the page; skips reading it again. */
+    overview?: HomePageOverview;
     storedCursors?: Map<number, string>;
   }
 ): Promise<HomePageData> {
   const safePage = Math.max(1, page);
 
-  const [summary, topTen, pageResult] = await Promise.all([
-    fetchCollectionSummaryDoc(),
-    fetchTopTenBurgers(),
+  const [{ count, stats, topTen }, pageResult] = await Promise.all([
+    options?.overview ?? fetchHomePageOverview(),
     fetchLatestReviewsPage(safePage, pageSize, options),
   ]);
-
-  const stats = summary ? summaryDocToStats(summary) : null;
-  const count =
-    summary != null
-      ? totalReviewCountFromSummary(summary)
-      : await fetchBurgerReviewCount();
 
   const totalPages = Math.max(1, Math.ceil(count / pageSize));
   const nextPageCursor = pageResult.nextPageCursor;
@@ -299,69 +308,4 @@ export async function fetchHomePageData(
     nextPageCursor,
     nextPageCursorEncoded,
   };
-}
-
-/** Resolve a burger detail URL segment to a Firestore document id. */
-export async function resolveBurgerDocumentId(
-  urlSegment: string
-): Promise<string | null> {
-  const cachedId = getCachedBurgerDocId(urlSegment);
-  if (cachedId) {
-    const cachedSnap = await getDoc(
-      doc(database, BURGERS_COLLECTION, cachedId)
-    );
-    if (cachedSnap.exists()) {
-      return cachedId;
-    }
-  }
-
-  if (looksLikeFirestoreDocumentId(urlSegment)) {
-    const snap = await getDoc(doc(database, BURGERS_COLLECTION, urlSegment));
-    if (snap.exists()) {
-      cacheBurgerDocId(urlSegment, urlSegment);
-      return urlSegment;
-    }
-    return null;
-  }
-
-  const legacyId = extractLegacyDocumentIdFromSlug(urlSegment);
-  if (legacyId && legacyId !== urlSegment) {
-    const legacySnap = await getDoc(
-      doc(database, BURGERS_COLLECTION, legacyId)
-    );
-    if (legacySnap.exists()) {
-      cacheBurgerDocId(urlSegment, legacyId);
-      return legacyId;
-    }
-  }
-
-  const slugQuery = query(
-    collection(database, BURGERS_COLLECTION),
-    where('slug', '==', urlSegment),
-    limit(1)
-  );
-  const slugSnap = await getDocs(slugQuery);
-  if (!slugSnap.empty) {
-    const id = slugSnap.docs[0].id;
-    cacheBurgerDocId(urlSegment, id);
-    return id;
-  }
-
-  /** Legacy docs without `slug` — match computed canonical URL segment. */
-  const LEGACY_SLUG_SCAN_LIMIT = 500;
-  const recentQuery = query(
-    collection(database, BURGERS_COLLECTION),
-    orderBy('timestamp', 'desc'),
-    limit(LEGACY_SLUG_SCAN_LIMIT)
-  );
-  const recentSnap = await getDocs(recentQuery);
-  for (const docSnap of recentSnap.docs) {
-    const burger = docToBurger(docSnap);
-    if (burgerMatchesUrlSegment(burger, urlSegment)) {
-      cacheBurgerDocId(urlSegment, docSnap.id);
-      return docSnap.id;
-    }
-  }
-
-  return null;
 }

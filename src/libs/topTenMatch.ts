@@ -1,4 +1,4 @@
-import { getBurgerPath } from 'utils/burgerSlug';
+import { getBurgerPath } from 'utils/burgerPaths';
 import type { Burger } from 'utils/types';
 
 /** Paths (`/burger/...`) for burgers in the current top-10 list. */

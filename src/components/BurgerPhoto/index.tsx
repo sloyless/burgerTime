@@ -7,9 +7,9 @@ import {
 } from 'libs/burgerPhotoRefs';
 
 const LAYOUT = {
-  cardCompact: {
+  cardResponsive: {
     fill: true,
-    sizes: '(max-width: 1024px) 50vw, 25vw',
+    sizes: '(max-width: 1023px) 50vw, 35vw',
   },
   cardFull: {
     fill: true,

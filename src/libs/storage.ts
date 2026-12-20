@@ -11,16 +11,19 @@ import {
   prepareBurgerCardImage,
   prepareBurgerDetailImage,
 } from 'utils/prepareImageForUpload';
-import { storage } from '../utils/firebase';
+import { storage } from 'utils/firebaseStorage';
 import {
   burgerImageReferencesEqual,
   companionCardStoragePath,
+  companionMediumStoragePath,
   isBurgerStorageObjectPath,
   isBurgerStoragePhotoUrl,
   storagePathFromDownloadUrl,
 } from './burgerPhotoRefs';
 
 const BURGER_PHOTO_FOLDER = 'burgers/';
+/** Every upload gets a new file name, so browsers can keep photos indefinitely. */
+const PHOTO_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 export type BurgerPhotoUrls = {
   image: string;
@@ -64,6 +67,11 @@ export async function deleteBurgerPhoto(
   if (cardPath) {
     await deleteStoragePath(cardPath);
   }
+
+  const mediumPath = companionMediumStoragePath(path);
+  if (mediumPath) {
+    await deleteStoragePath(mediumPath);
+  }
 }
 
 export async function uploadBurgerPhoto(file: File): Promise<BurgerPhotoUrls> {
@@ -92,8 +100,14 @@ export async function uploadBurgerPhoto(file: File): Promise<BurgerPhotoUrls> {
   const cardRef = ref(storage, `${BURGER_PHOTO_FOLDER}${id}_card.${cardExt}`);
 
   await Promise.all([
-    uploadBytes(detailRef, detailFile, { contentType: detailType }),
-    uploadBytes(cardRef, cardFile, { contentType: cardType }),
+    uploadBytes(detailRef, detailFile, {
+      cacheControl: PHOTO_CACHE_CONTROL,
+      contentType: detailType,
+    }),
+    uploadBytes(cardRef, cardFile, {
+      cacheControl: PHOTO_CACHE_CONTROL,
+      contentType: cardType,
+    }),
   ]);
 
   const [image, imageCard] = await Promise.all([
@@ -109,6 +123,7 @@ export const getFile = async (path: string) =>
 
 type ReplacePreviousOptions = {
   retainCommittedUrl?: string;
+  retainCommittedImageCard?: string;
   previousImageCard?: string;
 };
 
@@ -141,8 +156,8 @@ export async function uploadBurgerPhotoReplacingPrevious(
     (isBurgerStoragePhotoUrl(prevCard) || isBurgerStorageObjectPath(prevCard))
   ) {
     const retainCard =
-      options?.retainCommittedUrl != null &&
-      burgerImageReferencesEqual(prevCard, options.retainCommittedUrl);
+      options?.retainCommittedImageCard != null &&
+      burgerImageReferencesEqual(prevCard, options.retainCommittedImageCard);
     if (!retainCard) {
       await deleteBurgerPhoto(prevCard);
     }
@@ -163,7 +178,10 @@ export async function deleteReplacedBurgerPhotoAfterSave(
     !burgerImageReferencesEqual(previousImage, nextImage)
   ) {
     await deleteBurgerPhoto(previousImage);
-  } else if (
+  }
+
+  // Backfilled cards can have a different extension from the original photo.
+  if (
     previousImageCard &&
     nextImageCard &&
     !burgerImageReferencesEqual(previousImageCard, nextImageCard)

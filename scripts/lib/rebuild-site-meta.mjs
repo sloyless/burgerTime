@@ -1,13 +1,8 @@
-import {
-  FieldValue,
-  Timestamp,
-  getFirestore,
-} from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 
 import { getDisplayScore } from './scoring.mjs';
 
 const CHUNK_MAX_ENTRIES = 250;
-const STATIC_PATHS = [{ path: '/' }, { path: '/about' }];
 
 function timestampSeconds(timestamp) {
   if (!timestamp) return null;
@@ -30,7 +25,7 @@ function venueKey(venue) {
   return trimmed ? trimmed.toLowerCase() : null;
 }
 
-function buildCollectionSummary(burgers) {
+export function buildCollectionSummary(burgers) {
   const venueReviewCounts = {};
   const yearCounts = {};
   let sumScores = 0;
@@ -65,7 +60,7 @@ function buildCollectionSummary(burgers) {
   };
 }
 
-function buildSearchIndexEntry(burger) {
+export function buildSearchIndexEntry(burger) {
   const seconds = timestampSeconds(burger.timestamp) ?? 0;
   const entry = {
     id: burger.id ?? '',
@@ -94,55 +89,6 @@ function buildSearchIndexEntry(burger) {
   return entry;
 }
 
-function slugifyPart(value) {
-  return value
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .replace(/-{2,}/g, '-');
-}
-
-function getBurgerPath(burger) {
-  if (!burger.id) return '/';
-  if (burger.slug) return `/burger/${burger.slug}`;
-
-  const seconds = timestampSeconds(burger.timestamp);
-  if (seconds == null) return `/burger/${burger.id}`;
-
-  const date = new Date(seconds * 1000);
-  const ymd = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
-  const slug = `${slugifyPart(`${burger.venue ?? ''}-${burger.burgerName ?? ''}`) || 'burger-review'}-${ymd}`;
-  return `/burger/${slug}`;
-}
-
-function reviewLastmod(burger) {
-  const seconds = timestampSeconds(burger.timestamp);
-  if (seconds == null) return undefined;
-  return new Date(seconds * 1000).toISOString().slice(0, 10);
-}
-
-function buildSitemapDoc(burgers) {
-  const burgerUrls = burgers
-    .map((burger) => {
-      const path = getBurgerPath(burger);
-      if (!path || path === '/') return null;
-      return { path, lastmod: reviewLastmod(burger) };
-    })
-    .filter(Boolean);
-
-  const urls = [...STATIC_PATHS, ...burgerUrls].sort((a, b) =>
-    a.path.localeCompare(b.path)
-  );
-
-  return {
-    version: 1,
-    urls,
-    updatedAt: FieldValue.serverTimestamp(),
-  };
-}
-
 async function commitBatches(writes) {
   const db = getFirestore();
   const BATCH_LIMIT = 450;
@@ -161,7 +107,7 @@ async function commitBatches(writes) {
 }
 
 /**
- * Rebuild meta/collectionSummary, meta/searchIndex (+ chunks), meta/sitemap.
+ * Rebuild meta/collectionSummary and meta/searchIndex (+ chunks).
  * @param {Array<Record<string, unknown> & { id: string }>} burgers
  */
 export async function rebuildSiteMetaAdmin(burgers) {
@@ -223,12 +169,8 @@ export async function rebuildSiteMetaAdmin(burgers) {
 
   await commitBatches(writes);
 
-  const sitemapDoc = buildSitemapDoc(burgers);
-  await db.doc('meta/sitemap').set(sitemapDoc);
-
   return {
     burgerCount: burgers.length,
     searchChunks: chunkIds.length,
-    sitemapUrls: sitemapDoc.urls.length,
   };
 }

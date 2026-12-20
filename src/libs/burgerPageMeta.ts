@@ -1,4 +1,5 @@
 import { calculateTimestamp, getDisplayScore } from 'functions';
+import { pickBurgerImageReference } from 'libs/burgerPhotoRefs';
 import { getBurgerPath, getCanonicalBurgerSlug } from 'utils/burgerPaths';
 import { restaurantPriceRangeFromLevel } from 'utils/burgerPriceRange';
 import { postalAddressFromText } from 'utils/schemaPostalAddress';
@@ -34,8 +35,7 @@ export function buildBurgerPageMeta(
   const metaDescription = burger.notes
     ? String(burger.notes).slice(0, 160)
     : `Burger review at ${burger.venue ?? 'unknown venue'}. Score: ${score}.`;
-  const metaImage =
-    burger.image && typeof burger.image === 'string' ? burger.image : undefined;
+  const metaImage = pickBurgerImageReference(burger, 'detail');
   const schemaImage = metaImage ? toAbsoluteUrl(metaImage) : undefined;
   const author = getSiteAuthor();
   const reviewTimestamp = burger.timestamp

@@ -9,6 +9,8 @@ import {
 } from 'react';
 import type { User, UserCredential } from 'firebase/auth';
 
+import { consumeAuthRedirectPending } from 'utils/authRedirectPending';
+
 const AUTH_INIT_TIMEOUT_MS = 12_000;
 
 type AuthContextValue = {
@@ -18,51 +20,58 @@ type AuthContextValue = {
   logout: () => Promise<void>;
 };
 
+/** Lets the page render and hydrate before the auth SDK downloads. */
+function runWhenIdle(callback: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(callback, { timeout: 2000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(callback, 200);
+  return () => window.clearTimeout(id);
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
- * Avoid top-level `utils/firebase` imports — they pull the client SDK into the SSR bundle.
+ * Avoid top-level `utils/firebaseAuth` imports — they pull the client SDK into every page.
  */
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    let settled = false;
+    let cancelled = false;
     let unsubscribe: (() => void) | undefined;
 
     const finishLoading = () => {
-      if (!settled) {
-        settled = true;
-        setLoading(false);
-      }
+      if (!cancelled) setLoading(false);
     };
 
     const timeoutId = window.setTimeout(finishLoading, AUTH_INIT_TIMEOUT_MS);
 
-    void (async () => {
-      const [
-        { auth },
-        { getRedirectResult, onAuthStateChanged },
-        { consumeAuthRedirectPending },
-      ] = await Promise.all([
-        import('utils/firebase'),
+    const startAuth = async () => {
+      const [{ auth }, firebaseAuth] = await Promise.all([
+        import('utils/firebaseAuth'),
         import('firebase/auth'),
-        import('utils/authRedirectPending'),
       ]);
+      if (cancelled) return;
 
       if (consumeAuthRedirectPending()) {
         try {
-          const redirectResult = await getRedirectResult(auth);
-          if (redirectResult?.user) {
+          const redirectResult = await firebaseAuth.getRedirectResult(
+            auth,
+            firebaseAuth.browserPopupRedirectResolver
+          );
+          if (redirectResult?.user && !cancelled) {
             setUser(redirectResult.user);
           }
         } catch (error) {
           console.error('Firebase redirect sign-in failed:', error);
         }
+        if (cancelled) return;
       }
 
-      unsubscribe = onAuthStateChanged(
+      unsubscribe = firebaseAuth.onAuthStateChanged(
         auth,
         (userImp) => {
           setUser(userImp);
@@ -73,9 +82,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           finishLoading();
         }
       );
-    })();
+    };
+
+    const cancelIdle = runWhenIdle(() => {
+      startAuth().catch((error) => {
+        console.error('Firebase auth failed to load:', error);
+        finishLoading();
+      });
+    });
 
     return () => {
+      cancelled = true;
+      cancelIdle();
       window.clearTimeout(timeoutId);
       unsubscribe?.();
     };
@@ -89,7 +107,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = useCallback(async () => {
     setUser(null);
     const [{ auth }, { signOut }] = await Promise.all([
-      import('utils/firebase'),
+      import('utils/firebaseAuth'),
       import('firebase/auth'),
     ]);
     await signOut(auth);

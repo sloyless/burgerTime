@@ -1,0 +1,43 @@
+/** Kept free of `firebase/auth` imports so the nav bar can use it on every page. */
+export function getAuthErrorCode(error: unknown): string | undefined {
+  if (error && typeof error === 'object' && 'code' in error) {
+    return String(error.code);
+  }
+  return undefined;
+}
+
+export function isSignInCancellationError(error: unknown): boolean {
+  return getAuthErrorCode(error) === 'auth/popup-closed-by-user';
+}
+
+export function getGoogleSignInHelpMessage(error: unknown): string {
+  const code = getAuthErrorCode(error);
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return (
+        'This site is not authorized for Firebase Auth. In Firebase Console → ' +
+        'Authentication → Settings → Authorized domains, add your site hostname ' +
+        '(e.g. burgertime.app and localhost).'
+      );
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked. Allow popups for this site or try again.';
+    case 'auth/popup-closed-by-user':
+      return (
+        'The Google sign-in window closed before finishing. Allow popups for ' +
+        'this site, or disable extensions that block Google login.'
+      );
+    case 'auth/operation-not-allowed':
+      return 'Google sign-in is not enabled. Enable it under Firebase → Authentication → Sign-in method.';
+    case 'auth/invalid-api-key':
+      return 'Invalid Firebase API key. Check NEXT_PUBLIC_FIREBASE_* values in .env and restart the dev server.';
+    case 'auth/missing-or-invalid-nonce':
+    case 'auth/invalid-credential':
+      return (
+        'Sign-in could not be completed. Try again in a non-private window, or ' +
+        'allow third-party cookies / popups for this site.'
+      );
+    default:
+      return 'Google sign-in failed. Open the browser console for details.';
+  }
+}

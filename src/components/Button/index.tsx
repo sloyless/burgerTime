@@ -1,4 +1,4 @@
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { MouseEventHandler, PointerEventHandler, ReactNode } from 'react';
 import Link from 'next/link';
 import { Button as AntButton } from 'antd';
 
@@ -7,6 +7,7 @@ type Props = {
   disabled?: boolean;
   loading?: boolean;
   onClick?: MouseEventHandler<HTMLButtonElement>;
+  onPointerEnter?: PointerEventHandler<HTMLButtonElement>;
   status: 'primary' | 'danger' | 'warning' | 'success' | 'text' | 'link';
   type?: 'button' | 'submit' | 'reset';
   url?: string;
@@ -32,6 +33,7 @@ function Button({
   disabled,
   loading,
   onClick,
+  onPointerEnter,
   status,
   type = 'button',
   url,
@@ -47,6 +49,7 @@ function Button({
       loading={loading}
       htmlType={type}
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
       className={status === 'link' ? 'px-2!' : undefined}
     >
       {children}

@@ -2,12 +2,11 @@ import { useState } from 'react';
 import type { NextPage } from 'next';
 import { useRouter } from 'next/router';
 import PageMeta from 'components/PageMeta';
-import { collection, doc, setDoc, Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import { App, Form } from 'antd';
 
 import { useAuth } from 'context/AuthContext';
 import { calculateScore, dateInputValueToUtcDate } from 'functions';
-import { database } from 'utils/firebase';
 
 import { Layout } from 'layout';
 
@@ -21,9 +20,7 @@ import {
 import { burgerFormImagesFromValues } from 'components/BurgerForm/burgerFormImage';
 import { useBurgerPhotoUpload } from 'components/BurgerForm/useBurgerPhotoUpload';
 import type { Burger } from 'utils/types';
-import { syncCollectionSummaryAfterCreate } from 'libs/collectionSummary';
-import { syncSearchIndexAfterCreate } from 'libs/searchIndex';
-import { syncSitemapAfterCreate } from 'libs/sitemap';
+import { createBurger } from 'libs/saveBurger';
 import { allocateBurgerSlug, getBurgerPath } from 'utils/burgerSlug';
 import BurgerRules from 'components/BurgerRules';
 import { BURGER_WITH_RULES_MAIN_CLASSNAME } from 'theme/layout';
@@ -65,20 +62,13 @@ const Add: NextPage = () => {
 
     setLoading(true);
     try {
-      const ref = doc(collection(database, 'burgers'));
       const slug = await allocateBurgerSlug(
         newBurger.venue,
         newBurger.burgerName,
         values.reviewDate
       );
-      await setDoc(ref, { ...newBurger, slug });
-      const savedBurger = { ...newBurger, id: ref.id, slug };
-      await syncCollectionSummaryAfterCreate(savedBurger);
-      await Promise.all([
-        syncSearchIndexAfterCreate(savedBurger),
-        syncSitemapAfterCreate(savedBurger),
-      ]);
-      await router.push(getBurgerPath({ ...newBurger, id: ref.id, slug }));
+      const savedBurger = await createBurger({ ...newBurger, slug });
+      await router.push(getBurgerPath(savedBurger));
     } catch (error) {
       console.error(error);
       message.error(

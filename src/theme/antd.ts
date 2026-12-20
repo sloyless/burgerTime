@@ -7,7 +7,7 @@ export const antdTheme: ThemeConfig = {
     colorLinkHover: '#9a3412',
     borderRadius: 10,
     fontFamily:
-      'Roboto, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji',
+      'var(--font-roboto), ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji',
     colorBgContainer: '#ffffff',
     colorBorder: '#e7e5e4',
   },

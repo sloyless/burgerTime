@@ -2,7 +2,7 @@ import type { DocumentData, Timestamp } from 'firebase-admin/firestore';
 
 import type { Burger } from 'utils/types';
 
-/** JSON-safe burger payload from `getServerSideProps`. */
+/** JSON-safe burger payload from `getStaticProps`. */
 export type ServerBurger = {
   id: string;
   address?: string;
@@ -14,6 +14,7 @@ export type ServerBurger = {
   cookType?: string;
   image?: string;
   imageCard?: string;
+  imageMedium?: string;
   meat?: number;
   notes?: string;
   price?: number;
@@ -38,6 +39,7 @@ const SERVER_BURGER_KEYS = [
   'cookType',
   'image',
   'imageCard',
+  'imageMedium',
   'meat',
   'notes',
   'price',

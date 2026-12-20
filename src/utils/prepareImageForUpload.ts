@@ -22,20 +22,32 @@ const DEFAULT_CARD: Required<ImagePrepareOptions> = {
   skipIfUnderBytes: 0,
 };
 
-function outputType(file: File): string {
-  if (file.type === 'image/png') return 'image/png';
-  if (file.type === 'image/gif') return 'image/gif';
-  return 'image/webp';
+let webpEncodingSupported: boolean | undefined;
+
+/**
+ * Safari can show WebP but not create it: asking its canvas for WebP silently
+ * returns a much larger PNG.
+ */
+function canEncodeWebp(): boolean {
+  if (webpEncodingSupported === undefined) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    webpEncodingSupported = canvas
+      .toDataURL('image/webp')
+      .startsWith('data:image/webp');
+  }
+  return webpEncodingSupported;
 }
 
-function extensionForType(type: string): string {
-  if (type === 'image/png') return 'png';
-  if (type === 'image/gif') return 'gif';
-  return 'webp';
+function photoFormat(): { type: string; extension: string } {
+  return canEncodeWebp()
+    ? { type: 'image/webp', extension: 'webp' }
+    : { type: 'image/jpeg', extension: 'jpg' };
 }
 
 /**
- * Downscale and re-encode burger photos before upload (WebP for JPEG/HEIC-like inputs).
+ * Downscale and re-encode burger photos before upload (WebP, or JPEG where the browser can't create WebP).
  */
 export async function prepareImageForUpload(
   file: File,
@@ -58,7 +70,7 @@ export async function prepareImageForUpload(
     return file;
   }
 
-  const fileType = outputType(file);
+  const { type: fileType, extension } = photoFormat();
 
   try {
     const compressed = await imageCompression(file, {
@@ -74,13 +86,8 @@ export async function prepareImageForUpload(
       return file;
     }
 
-    const ext = extensionForType(fileType);
-    if (!compressed.name.endsWith(`.${ext}`)) {
-      const base = file.name.replace(/\.[^.]+$/, '') || 'burger-photo';
-      return new File([compressed], `${base}.${ext}`, { type: fileType });
-    }
-
-    return compressed;
+    const base = file.name.replace(/\.[^.]+$/, '') || 'burger-photo';
+    return new File([compressed], `${base}.${extension}`, { type: fileType });
   } catch {
     return file;
   }

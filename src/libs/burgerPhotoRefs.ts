@@ -1,5 +1,3 @@
-import { getFile } from './storage';
-
 const BURGER_PHOTO_PREFIX = 'burgers/';
 
 /** Decode a Firebase Storage download URL into an object path (e.g. `burgers/abc.jpg`). */
@@ -67,18 +65,42 @@ export function companionCardStoragePath(mainPath: string): string | null {
   return `${match[1]}_card.${match[2]}`;
 }
 
-export type BurgerPhotoLayout =
-  'cardCompact' | 'cardFull' | 'featured' | 'detail';
+/** Resized copy made by `yarn backfill:photos`: `{id}.jpeg` → `{id}_medium.webp`. */
+export function companionMediumStoragePath(mainPath: string): string | null {
+  if (!mainPath.startsWith(BURGER_PHOTO_PREFIX)) return null;
+  if (/_(card|medium)\.[^./]+$/.test(mainPath)) return null;
+  return `${mainPath.replace(/\.[^./]+$/, '')}_medium.webp`;
+}
 
-/** List/card layouts prefer the smaller `imageCard` when present. */
+/** The medium copy, but only if it was made from the review's current photo. */
+function currentMediumImage(
+  image: string | undefined,
+  imageMedium: string | undefined
+): string | undefined {
+  const imagePath = burgerImageReferenceKey(image);
+  const mediumPath = burgerImageReferenceKey(imageMedium);
+  if (!imagePath || !mediumPath) return undefined;
+  return companionMediumStoragePath(imagePath) === mediumPath
+    ? imageMedium
+    : undefined;
+}
+
+export type BurgerPhotoLayout =
+  'cardResponsive' | 'cardFull' | 'featured' | 'detail';
+
+/** Lists prefer the small `imageCard`; the review page prefers `imageMedium`. */
 export function pickBurgerImageReference(
-  burger: { image?: string; imageCard?: string },
+  burger: { image?: string; imageCard?: string; imageMedium?: string },
   layout: BurgerPhotoLayout
 ): string | undefined {
   const image = burger.image?.trim();
   const imageCard = burger.imageCard?.trim();
   if (layout === 'detail') {
-    return image || imageCard;
+    return (
+      currentMediumImage(image, burger.imageMedium?.trim()) ||
+      image ||
+      imageCard
+    );
   }
   return imageCard || image;
 }
@@ -109,6 +131,7 @@ export async function resolveBurgerImageUrl(
   }
 
   try {
+    const { getFile } = await import('./storage');
     return await getFile(trimmed);
   } catch (error) {
     console.warn('Failed to resolve burger image path:', trimmed, error);

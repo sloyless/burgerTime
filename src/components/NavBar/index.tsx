@@ -16,10 +16,15 @@ import { useAuth } from 'context/AuthContext';
 import Button from 'components/Button';
 import SiteWordmark from 'components/SiteWordmark';
 import { ADMINUID } from 'functions';
-import { getGoogleSignInHelpMessage } from 'utils/googleSignIn';
+import { getGoogleSignInHelpMessage } from 'utils/googleSignInErrors';
 
 const DEFAULT_AVATAR_SRC = '/favicon.png';
 const HOME_HERO_ID = 'home-hero';
+
+/** Fetch the sign-in code early so the popup opens closer to the click. */
+function preloadSignIn() {
+  void import('utils/googleSignIn').catch(() => undefined);
+}
 
 function NavBar() {
   const { message } = App.useApp();
@@ -198,6 +203,7 @@ function NavBar() {
             <Button
               type="button"
               onClick={loginUser}
+              onPointerEnter={preloadSignIn}
               status="primary"
               disabled={loginPending}
               loading={loginPending}

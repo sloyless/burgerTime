@@ -60,7 +60,7 @@ export function burgerImageReferencesEqual(
 export function companionCardStoragePath(mainPath: string): string | null {
   if (!mainPath.startsWith(BURGER_PHOTO_PREFIX)) return null;
   if (mainPath.includes('_card.')) return null;
-  const match = mainPath.match(/^(.+)\.(webp|jpe?g|png)$/i);
+  const match = /^(.+)\.(webp|jpe?g|png)$/i.exec(mainPath);
   if (!match) return null;
   return `${match[1]}_card.${match[2]}`;
 }

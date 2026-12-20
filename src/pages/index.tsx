@@ -61,6 +61,135 @@ function burgersFromInitial(initial: HomePageInitialData): {
   };
 }
 
+/** A newer copy fetched in the browser wins over the server's. */
+function newestHome(
+  serverHome: HomePageInitialData | null,
+  newerHome: HomePageInitialData | null
+): HomePageInitialData | null {
+  if (!newerHome) return serverHome;
+  if (!serverHome || newerHome.builtAt > serverHome.builtAt) return newerHome;
+  return serverHome;
+}
+
+function listPaginationFor(
+  page: number,
+  totalPages: number,
+  cursors: Map<number, string>
+): HomePageInitialData['listPagination'] {
+  if (totalPages <= 1) return undefined;
+  return {
+    prev: page > 1 ? homeReviewListPath(page - 1, cursors) : undefined,
+    next: page < totalPages ? homeReviewListPath(page + 1, cursors) : undefined,
+  };
+}
+
+/** Totals already on the page, so loading another page can skip them. */
+function knownOverview(
+  initialHome: HomePageInitialData | null,
+  reloadToken: number
+) {
+  if (!initialHome || reloadToken !== 0) return undefined;
+  return {
+    count: initialHome.count,
+    stats: initialHome.stats,
+    topTen: burgersFromInitial(initialHome).topTen,
+  };
+}
+
+function TopTenList({ burgers }: Readonly<{ burgers: Burger[] }>) {
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <h3 className="mb-4 flex items-center gap-2 font-serif text-xl font-bold text-stone-900">
+        <FontAwesomeIcon
+          icon={faStar}
+          size="sm"
+          className="size-3.5 text-amber-500"
+        />
+        Top 10 all-time
+      </h3>
+      <ol className="list-decimal space-y-3 ps-5 font-sans text-sm">
+        {burgers.map((burger) => (
+          <li key={burger.id} className="text-stone-800">
+            <Link
+              href={getBurgerPath(burger)}
+              prefetch={false}
+              className="block hover:text-brand-700"
+            >
+              <span className="font-venue">{burger.venue}</span>
+              <span className="mt-0.5 line-clamp-1 block text-stone-500">
+                {burger.address}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+type HomeReviewsProps = {
+  collectionStats: BurgerCollectionStats | null;
+  currentPage: number;
+  onPageChange: (page: number) => void;
+  pageItems: Burger[];
+  topTenBurgers: Burger[];
+  topTenPaths: ReadonlySet<string>;
+  totalReviews: number;
+};
+
+function HomeReviews({
+  collectionStats,
+  currentPage,
+  onPageChange,
+  pageItems,
+  topTenBurgers,
+  topTenPaths,
+  totalReviews,
+}: Readonly<HomeReviewsProps>) {
+  const featuredItem = currentPage === 1 ? pageItems[0] : undefined;
+  const listItems = currentPage === 1 ? pageItems.slice(1) : pageItems;
+
+  return (
+    <>
+      <div className="min-w-0 flex-1 space-y-8 lg:pr-10">
+        <SectionHeading>Latest reviews</SectionHeading>
+        {featuredItem ? (
+          <Card
+            key={featuredItem.id}
+            featured
+            imagePriority
+            burger={featuredItem}
+            inTopTen={isBurgerInTopTenLookup(featuredItem, topTenPaths)}
+            url={getBurgerPath(featuredItem)}
+          />
+        ) : null}
+        <HomeReviewList listItems={listItems} topTenPaths={topTenPaths} />
+        {totalReviews > PAGE_SIZE && (
+          <div className="flex justify-center pt-4 font-sans">
+            <Pagination
+              current={currentPage}
+              pageSize={PAGE_SIZE}
+              total={totalReviews}
+              onChange={onPageChange}
+              showSizeChanger={false}
+              showTotal={(total, range) =>
+                `${range[0]}–${range[1]} of ${total} reviews`
+              }
+            />
+          </div>
+        )}
+      </div>
+      <aside className="mt-10 min-w-0 lg:mt-0 lg:w-80 lg:shrink-0">
+        <div className="lg:hidden">
+          <Divider />
+        </div>
+        <TopTenList burgers={topTenBurgers} />
+        {collectionStats ? <HomeBurgerStats stats={collectionStats} /> : null}
+      </aside>
+    </>
+  );
+}
+
 function useInitialHomePage(initialHome: HomePageInitialData | null) {
   const router = useRouter();
   const requestedPage = Math.floor(Number(router.query.page)) || 1;
@@ -75,10 +204,7 @@ function useInitialHomePage(initialHome: HomePageInitialData | null) {
 const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
   const router = useRouter();
   const [newerHome, setNewerHome] = useState<HomePageInitialData | null>(null);
-  const initialHome =
-    newerHome && (!serverHome || newerHome.builtAt > serverHome.builtAt)
-      ? newerHome
-      : serverHome;
+  const initialHome = newestHome(serverHome, newerHome);
   const { requestedPage, afterParam, useServerPageOne } =
     useInitialHomePage(initialHome);
 
@@ -202,14 +328,7 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
         const { fetchHomePageData } = await import('libs/burgerQueries');
         const data = await fetchHomePageData(page, PAGE_SIZE, {
           afterParam,
-          overview:
-            initialHome && reloadToken === 0
-              ? {
-                  count: initialHome.count,
-                  stats: initialHome.stats,
-                  topTen: burgersFromInitial(initialHome).topTen,
-                }
-              : undefined,
+          overview: knownOverview(initialHome, reloadToken),
           storedCursors: pageCursorsRef.current,
         });
 
@@ -241,18 +360,7 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
         }
         setPageItems(data.count > 0 ? data.pageItems : []);
         setListPagination(
-          data.totalPages > 1
-            ? {
-                prev:
-                  page > 1
-                    ? homeReviewListPath(page - 1, pageCursorsRef.current)
-                    : undefined,
-                next:
-                  page < data.totalPages
-                    ? homeReviewListPath(page + 1, pageCursorsRef.current)
-                    : undefined,
-              }
-            : undefined
+          listPaginationFor(page, data.totalPages, pageCursorsRef.current)
         );
       } catch (error) {
         if (!cancelled) {
@@ -318,72 +426,16 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
       </div>
     );
   } else if (totalReviews > 0) {
-    const featuredItem = currentPage === 1 ? pageItems[0] : undefined;
-    const listItems = currentPage === 1 ? pageItems.slice(1) : pageItems;
-
     content = (
-      <>
-        <div className="min-w-0 flex-1 space-y-8 lg:pr-10">
-          <SectionHeading>Latest reviews</SectionHeading>
-          {featuredItem ? (
-            <Card
-              key={featuredItem.id}
-              featured
-              imagePriority
-              burger={featuredItem}
-              inTopTen={isBurgerInTopTenLookup(featuredItem, topTenPaths)}
-              url={getBurgerPath(featuredItem)}
-            />
-          ) : null}
-          <HomeReviewList listItems={listItems} topTenPaths={topTenPaths} />
-          {totalPages > 1 && (
-            <div className="flex justify-center pt-4 font-sans">
-              <Pagination
-                current={currentPage}
-                pageSize={PAGE_SIZE}
-                total={totalReviews}
-                onChange={goToPage}
-                showSizeChanger={false}
-                showTotal={(total, range) =>
-                  `${range[0]}–${range[1]} of ${total} reviews`
-                }
-              />
-            </div>
-          )}
-        </div>
-        <aside className="mt-10 min-w-0 lg:mt-0 lg:w-80 lg:shrink-0">
-          <div className="lg:hidden">
-            <Divider />
-          </div>
-          <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-4 flex items-center gap-2 font-serif text-xl font-bold text-stone-900">
-              <FontAwesomeIcon
-                icon={faStar}
-                size="sm"
-                className="size-3.5 text-amber-500"
-              />
-              Top 10 all-time
-            </h3>
-            <ol className="list-decimal space-y-3 ps-5 font-sans text-sm">
-              {topTenBurgers.map((burger) => (
-                <li key={burger.id} className="text-stone-800">
-                  <Link
-                    href={getBurgerPath(burger)}
-                    prefetch={false}
-                    className="block hover:text-brand-700"
-                  >
-                    <span className="font-venue">{burger.venue}</span>
-                    <span className="mt-0.5 line-clamp-1 block text-stone-500">
-                      {burger.address}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </div>
-          {collectionStats ? <HomeBurgerStats stats={collectionStats} /> : null}
-        </aside>
-      </>
+      <HomeReviews
+        collectionStats={collectionStats}
+        currentPage={currentPage}
+        onPageChange={goToPage}
+        pageItems={pageItems}
+        topTenBurgers={topTenBurgers}
+        topTenPaths={topTenPaths}
+        totalReviews={totalReviews}
+      />
     );
   } else {
     content = (

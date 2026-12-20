@@ -1,8 +1,7 @@
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 
 import { generateBurgerSlugBase } from 'utils/burgerPaths';
 import { database } from 'utils/firebase';
-import type { Burger } from 'utils/types';
 
 export {
   extractLegacyDocumentIdFromSlug,
@@ -13,21 +12,27 @@ export {
   looksLikeFirestoreDocumentId,
 } from 'utils/burgerPaths';
 
-async function isSlugUsedByOtherDocument(
-  slug: string,
+/**
+ * Slugs that start with `base` and belong to other reviews. Slugs only hold
+ * lowercase letters, digits and dashes, so `base` up to `base.` covers `base`
+ * and every `base-…`.
+ */
+async function slugsTakenByOthers(
+  base: string,
   excludeDocumentId?: string
-): Promise<boolean> {
-  const slugQuery = query(
-    collection(database, 'burgers'),
-    where('slug', '==', slug),
-    limit(1)
+): Promise<Set<string>> {
+  const snapshot = await getDocs(
+    query(
+      collection(database, 'burgers'),
+      where('slug', '>=', base),
+      where('slug', '<', `${base}.`)
+    )
   );
-  const snapshot = await getDocs(slugQuery);
-  if (snapshot.empty) return false;
-  if (excludeDocumentId && snapshot.docs[0].id === excludeDocumentId) {
-    return false;
-  }
-  return true;
+  return new Set(
+    snapshot.docs
+      .filter((doc) => doc.id !== excludeDocumentId)
+      .map((doc) => doc.get('slug') as string)
+  );
 }
 
 /** Picks a unique slug; appends `-2`, `-3`, … when venue/name/date collide. */
@@ -38,15 +43,15 @@ export async function allocateBurgerSlug(
   excludeDocumentId?: string
 ): Promise<string> {
   const base = generateBurgerSlugBase(venue, burgerName, reviewDateYmd);
+  const taken = await slugsTakenByOthers(base, excludeDocumentId);
+
   let candidate = base;
   let suffix = 2;
-
-  while (await isSlugUsedByOtherDocument(candidate, excludeDocumentId)) {
+  while (taken.has(candidate)) {
     candidate = `${base}-${suffix}`;
     suffix += 1;
   }
-
   return candidate;
 }
 
-export type { Burger };
+export type { Burger } from 'utils/types';

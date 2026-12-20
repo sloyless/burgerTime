@@ -1,25 +1,24 @@
 import { timestampToDateInputValue } from 'functions';
-import {
-  extractLegacyDocumentIdFromSlug,
-  isValidBurgerUrlSegment,
-  looksLikeFirestoreDocumentId,
-} from 'utils/burgerUrlSegment';
+import { looksLikeFirestoreDocumentId } from 'utils/burgerUrlSegment';
 import type { Burger } from 'utils/types';
 
 export {
   extractLegacyDocumentIdFromSlug,
   isValidBurgerUrlSegment,
   looksLikeFirestoreDocumentId,
-};
+} from 'utils/burgerUrlSegment';
 
 function slugifyPart(value: string): string {
-  return value
+  // Each run of other characters becomes one dash, so at most one dash is
+  // left at either end to trim.
+  const dashed = value
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .replace(/-{2,}/g, '-');
+    .replace(/[^a-z0-9]+/g, '-');
+  const start = dashed.startsWith('-') ? 1 : 0;
+  const end = dashed.endsWith('-') ? dashed.length - 1 : dashed.length;
+  return dashed.slice(start, Math.max(start, end));
 }
 
 /** SEO slug: `{venue}-{burger-name}-{YYYY-MM-DD}` (optional `-2`, `-3` if same day). */

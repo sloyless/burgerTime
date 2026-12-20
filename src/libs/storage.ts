@@ -81,14 +81,12 @@ export async function uploadBurgerPhoto(file: File): Promise<BurgerPhotoUrls> {
   ]);
 
   const id = nanoid();
-  const detailType =
-    detailFile.type && detailFile.type.startsWith('image/')
-      ? detailFile.type
-      : 'image/webp';
-  const cardType =
-    cardFile.type && cardFile.type.startsWith('image/')
-      ? cardFile.type
-      : 'image/webp';
+  const detailType = detailFile.type.startsWith('image/')
+    ? detailFile.type
+    : 'image/webp';
+  const cardType = cardFile.type.startsWith('image/')
+    ? cardFile.type
+    : 'image/webp';
   const detailExt =
     detailFile.name.split('.').pop()?.toLowerCase() ||
     (detailType === 'image/png' ? 'png' : 'webp');

@@ -53,10 +53,10 @@ function BurgerFormContainer({
       className="max-w-full min-w-0"
     >
       <Form.Item name="image" hidden preserve>
-        <input type="hidden" aria-hidden="true" />
+        <input type="hidden" />
       </Form.Item>
       <Form.Item name="imageCard" hidden preserve>
-        <input type="hidden" aria-hidden="true" />
+        <input type="hidden" />
       </Form.Item>
       <BurgerFormFields
         form={form}

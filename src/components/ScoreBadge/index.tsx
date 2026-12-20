@@ -21,7 +21,7 @@ function ScoreBadge({ compact = false, score }: Readonly<Props>) {
   }
 
   return (
-    <div className="w-[90px] shrink-0">
+    <div className="w-22.5 shrink-0">
       <div
         className={`rounded-xl border border-white text-white ${color} box-shadow p-1 text-center`}
       >

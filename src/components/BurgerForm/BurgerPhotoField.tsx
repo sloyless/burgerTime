@@ -31,6 +31,128 @@ type Props = {
   onImageFile: (file: File) => Promise<void>;
 };
 
+function PhotoOverlay({
+  isDragActive,
+  isUploading,
+  uploadError,
+}: Readonly<{
+  isDragActive: boolean;
+  isUploading: boolean;
+  uploadError: string | null;
+}>) {
+  if (isUploading) {
+    return (
+      <div
+        className="absolute inset-0 flex items-center justify-center bg-white/70"
+        aria-live="polite"
+      >
+        <Spin size="large" description="Uploading photo…" />
+      </div>
+    );
+  }
+  if (isDragActive) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-stone-900/45 px-4 text-center text-sm font-medium text-white">
+        Drop to replace photo
+      </div>
+    );
+  }
+  if (uploadError) return null;
+  return (
+    <div className="absolute inset-x-0 bottom-0 border-t border-stone-200/80 bg-stone-900/55 px-4 py-2 text-center text-sm text-white opacity-0 transition-opacity hover:opacity-100">
+      Click or drag to replace photo
+    </div>
+  );
+}
+
+function PhotoPreview({ alt, src }: Readonly<{ alt: string; src: string }>) {
+  if (src.startsWith('blob:')) {
+    // eslint-disable-next-line @next/next/no-img-element -- blob preview before Firebase URL exists
+    return <img src={src} alt={alt} className="block h-auto w-full" />;
+  }
+  return (
+    <Image
+      width={500}
+      height={300}
+      src={src}
+      alt={alt}
+      className="w-full"
+      loading="lazy"
+      style={{ width: '100%', height: 'auto', display: 'block' }}
+    />
+  );
+}
+
+function EmptyPhotoPrompt({
+  isDragActive,
+  isUploading,
+}: Readonly<{ isDragActive: boolean; isUploading: boolean }>) {
+  return (
+    <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+      {isUploading ? (
+        <Spin size="large" description="Uploading photo…" />
+      ) : (
+        <>
+          <Typography.Text className="font-semibold text-stone-700">
+            Photo
+          </Typography.Text>
+          <Typography.Text type="secondary" className="max-w-sm">
+            {isDragActive
+              ? 'Drop your burger photo here'
+              : 'Drag a photo here, or click to choose'}
+          </Typography.Text>
+          <Typography.Text type="secondary" className="text-xs">
+            JPEG, PNG, HEIC, or WebP · up to {formatMaxBurgerPhotoUploadSize()}{' '}
+            (compressed before upload)
+          </Typography.Text>
+        </>
+      )}
+    </div>
+  );
+}
+
+function UploadErrorBar({
+  isUploading,
+  message,
+  onChooseDifferent,
+  onRetry,
+}: Readonly<{
+  isUploading: boolean;
+  message: string;
+  onChooseDifferent: (event: MouseEvent) => void;
+  onRetry: (event: MouseEvent) => void;
+}>) {
+  return (
+    <div
+      className="flex flex-col gap-3 border-t border-stone-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+      role="alert"
+    >
+      <Typography.Text className="text-sm text-red-800">
+        {message}
+      </Typography.Text>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          status="primary"
+          disabled={isUploading}
+          loading={isUploading}
+          onClick={onRetry}
+        >
+          Retry upload
+        </Button>
+        <Button
+          type="button"
+          status="link"
+          disabled={isUploading}
+          onClick={onChooseDifferent}
+        >
+          Choose a different photo
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function BurgerPhotoFieldInner({
   alt,
   imageUrl,
@@ -135,89 +257,28 @@ function BurgerPhotoFieldInner({
 
         {displaySrc ? (
           <div className="relative">
-            {displaySrc.startsWith('blob:') ? (
-              // eslint-disable-next-line @next/next/no-img-element -- blob preview before Firebase URL exists
-              <img src={displaySrc} alt={alt} className="block h-auto w-full" />
-            ) : (
-              <Image
-                width={500}
-                height={300}
-                src={displaySrc}
-                alt={alt}
-                className="w-full"
-                loading="lazy"
-                style={{ width: '100%', height: 'auto', display: 'block' }}
-              />
-            )}
-            {isUploading ? (
-              <div
-                className="absolute inset-0 flex items-center justify-center bg-white/70"
-                aria-live="polite"
-              >
-                <Spin size="large" description="Uploading photo…" />
-              </div>
-            ) : isDragActive ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-stone-900/45 px-4 text-center text-sm font-medium text-white">
-                Drop to replace photo
-              </div>
-            ) : !uploadError ? (
-              <div className="absolute inset-x-0 bottom-0 border-t border-stone-200/80 bg-stone-900/55 px-4 py-2 text-center text-sm text-white opacity-0 transition-opacity hover:opacity-100">
-                Click or drag to replace photo
-              </div>
-            ) : null}
+            <PhotoPreview alt={alt} src={displaySrc} />
+            <PhotoOverlay
+              isDragActive={isDragActive}
+              isUploading={isUploading}
+              uploadError={uploadError}
+            />
           </div>
         ) : (
-          <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-            {isUploading ? (
-              <Spin size="large" description="Uploading photo…" />
-            ) : (
-              <>
-                <Typography.Text className="font-semibold text-stone-700">
-                  Photo
-                </Typography.Text>
-                <Typography.Text type="secondary" className="max-w-sm">
-                  {isDragActive
-                    ? 'Drop your burger photo here'
-                    : 'Drag a photo here, or click to choose'}
-                </Typography.Text>
-                <Typography.Text type="secondary" className="text-xs">
-                  JPEG, PNG, HEIC, or WebP · up to{' '}
-                  {formatMaxBurgerPhotoUploadSize()} (compressed before upload)
-                </Typography.Text>
-              </>
-            )}
-          </div>
+          <EmptyPhotoPrompt
+            isDragActive={isDragActive}
+            isUploading={isUploading}
+          />
         )}
       </div>
 
       {uploadError ? (
-        <div
-          className="flex flex-col gap-3 border-t border-stone-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-          role="alert"
-        >
-          <Typography.Text className="text-sm text-red-800">
-            {uploadError}
-          </Typography.Text>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              status="primary"
-              disabled={isUploading}
-              loading={isUploading}
-              onClick={handleRetryClick}
-            >
-              Retry upload
-            </Button>
-            <Button
-              type="button"
-              status="link"
-              disabled={isUploading}
-              onClick={handleChooseDifferentClick}
-            >
-              Choose a different photo
-            </Button>
-          </div>
-        </div>
+        <UploadErrorBar
+          isUploading={isUploading}
+          message={uploadError}
+          onChooseDifferent={handleChooseDifferentClick}
+          onRetry={handleRetryClick}
+        />
       ) : null}
 
       {rejectionMessage ? (

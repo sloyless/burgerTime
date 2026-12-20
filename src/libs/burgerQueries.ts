@@ -97,7 +97,7 @@ export async function fetchLatestReviewsAfter(
   );
 
   const items = snapshot.docs.map(docToBurger);
-  const lastDoc = snapshot.docs[snapshot.docs.length - 1];
+  const lastDoc = snapshot.docs.at(-1);
 
   return {
     items,
@@ -200,7 +200,7 @@ export async function fetchAllBurgers(): Promise<Burger[]> {
     if (snapshot.empty) break;
 
     items.push(...snapshot.docs.map(docToBurger));
-    lastDoc = snapshot.docs[snapshot.docs.length - 1];
+    lastDoc = snapshot.docs.at(-1);
 
     if (snapshot.docs.length < ALL_BURGERS_PAGE_SIZE) break;
   }

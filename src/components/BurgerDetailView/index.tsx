@@ -130,8 +130,8 @@ function BurgerDetailView({ burger, score }: Readonly<Props>) {
               Rating
             </Typography.Title>
             <Space orientation="vertical" size="small" className="w-full">
-              {ratingPairs.map((pair, rowIndex) => (
-                <Row gutter={[24, 16]} key={rowIndex}>
+              {ratingPairs.map((pair) => (
+                <Row gutter={[24, 16]} key={pair[0].key}>
                   {pair.map((field) => (
                     <Col xs={24} md={12} key={field.key}>
                       <Typography.Text strong className="block">

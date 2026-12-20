@@ -20,6 +20,8 @@ describe('review links', () => {
     ],
     ["Joe's", undefined, 'joe-s-2026-01-02'],
     [undefined, undefined, 'burger-review-2026-01-02'],
+    ['  -- Shake Shack!! --', '...', 'shake-shack-2026-01-02'],
+    ['---', '***', 'burger-review-2026-01-02'],
   ])('slug for %s / %s', (venue, name, expected) => {
     const slug = generateBurgerSlugBase(venue, name, '2026-01-02');
     expect(slug).toBe(expected);
@@ -44,6 +46,7 @@ describe('review links', () => {
       DOCUMENT_ID
     );
     expect(getCanonicalBurgerSlug({ venue: 'A Place' })).toBe('a-place');
+    expect(getCanonicalBurgerSlug({ venue: '!!!' })).toBe('burger-review');
   });
 
   test('go home when there is no review id', () => {

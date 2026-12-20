@@ -1,10 +1,11 @@
 /**
  * Speed up existing burger photos:
- *   1. Create a small `imageCard` for reviews that only have a full-size photo.
+ *   1. Create a small `imageCard` for reviews that only have a full-size photo,
+ *      or whose card is far too heavy (Safari uploads used to be large PNGs).
  *   2. Set a long cache header on every photo a review uses.
  *
- * Original photos are never replaced or deleted. Safe to run again: finished
- * reviews are skipped.
+ * Original photos and old cards are never overwritten or deleted. Safe to run
+ * again: finished reviews are skipped.
  *
  * Prerequisites:
  *   - .env.local with NEXT_PUBLIC_FIREBASE_PROJECT_ID and
@@ -26,6 +27,7 @@ import {
   cardObjectPath,
   createCardImage,
   downloadUrl,
+  HEAVY_CARD_BYTES,
   PHOTO_CACHE_CONTROL,
   photoObjectPath,
 } from './lib/burger-photos.mjs';
@@ -84,7 +86,9 @@ async function createCard(review) {
   const [original] = await bucket.file(review.photoPath).download();
   const card = await createCardImage(original);
 
-  const cardPath = cardObjectPath(review.photoPath);
+  const cardPath = cardObjectPath(review.photoPath, {
+    replacement: Boolean(review.imageCard),
+  });
   const cardFile = bucket.file(cardPath);
   const token = randomUUID();
   await cardFile.save(card, {
@@ -100,7 +104,11 @@ async function createCard(review) {
   const ref = db.collection('burgers').doc(review.id);
   const linked = await db.runTransaction(async (transaction) => {
     const current = (await transaction.get(ref)).data();
-    if (!current || current.image !== review.image || current.imageCard) {
+    if (
+      !current ||
+      current.image !== review.image ||
+      current.imageCard !== review.imageCard
+    ) {
       return false;
     }
     transaction.update(ref, {
@@ -134,9 +142,9 @@ for (const { id, data } of docs) {
   reviews.push({
     id,
     image: data.image,
+    imageCard: data.imageCard,
     photoPath,
     cardPath: photoObjectPath(data.imageCard, bucketName),
-    needsCard: !data.imageCard,
   });
 }
 
@@ -149,6 +157,8 @@ await forEachLimited(reviews, async (review) => {
   review.photoBytes = Number(photo[0].size);
   review.photoCache = photo[0].cacheControl;
   review.cardCache = card?.[0].cacheControl;
+  const cardBytes = card ? Number(card[0].size) : 0;
+  review.needsCard = !review.imageCard || cardBytes > HEAVY_CARD_BYTES;
   review.needsCache =
     review.photoCache !== PHOTO_CACHE_CONTROL ||
     (review.cardPath != null && review.cardCache !== PHOTO_CACHE_CONTROL);
@@ -164,7 +174,7 @@ console.log(
   `Scanned ${docs.length} reviews (${withoutPhoto} without a photo).`
 );
 console.log(
-  `  ${needCards.length} need a card image (${megabytes(originalBytes)} of originals)`
+  `  ${needCards.length} need a new card image (${megabytes(originalBytes)} of originals)`
 );
 console.log(
   `  ${readable.filter((r) => r.needsCache).length} need a cache header`

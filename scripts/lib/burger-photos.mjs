@@ -7,6 +7,9 @@ export const PHOTO_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const CARD_MAX_DIMENSION = 640;
 const CARD_QUALITY = 78;
 
+/** Cards are normally 15–90 KB; anything above this is worth recreating. */
+export const HEAVY_CARD_BYTES = 150 * 1024;
+
 const PHOTO_PREFIX = 'burgers/';
 
 /**
@@ -30,9 +33,13 @@ export function photoObjectPath(reference, bucketName) {
   }
 }
 
-/** `burgers/abc.jpeg` → `burgers/abc_card.webp` */
-export function cardObjectPath(photoPath) {
-  return `${photoPath.replace(/\.[^./]+$/, '')}_card.webp`;
+/**
+ * `burgers/abc.jpeg` → `burgers/abc_card.webp`. A replacement card gets its own
+ * name, so pages still using the old one keep working.
+ */
+export function cardObjectPath(photoPath, { replacement = false } = {}) {
+  const base = photoPath.replace(/\.[^./]+$/, '');
+  return `${base}${replacement ? '-small' : ''}_card.webp`;
 }
 
 export function downloadUrl(bucketName, path, token) {

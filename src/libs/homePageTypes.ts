@@ -4,6 +4,8 @@ import type { ServerBurger } from 'utils/serverBurger';
 export const HOME_PAGE_SIZE = 25;
 
 export type HomePageInitialData = {
+  /** When this was read from Firestore (ms). */
+  builtAt: number;
   count: number;
   totalPages: number;
   nextPageCursorEncoded: string | null;

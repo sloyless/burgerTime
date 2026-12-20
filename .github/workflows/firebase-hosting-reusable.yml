@@ -82,10 +82,13 @@ jobs:
         run: bash scripts/wrap-next-bin-for-hosting.sh
 
       # Deploy invokes the CLI directly (avoids post-deploy "Failed to list functions" from action-hosting-deploy).
-      - name: Deploy to Firebase Hosting
+      # App Hosting builds from an upload of this checkout (files in .gitignore,
+      # such as .env.production, are left out); its settings are in apphosting.yaml.
+      # Hosting keeps serving burgertime.app until the domain moves to App Hosting.
+      - name: Deploy to Firebase Hosting and App Hosting
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BURGERTIME_48011 }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: |
           printf '%s\n' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase-tools@15.30.0 deploy --only hosting --project burgertime-48011 --non-interactive
+          npx firebase-tools@15.30.0 deploy --only hosting,apphosting --project burgertime-48011 --non-interactive

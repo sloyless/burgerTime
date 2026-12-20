@@ -1,14 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fetchLatestReviewsPage } from 'libs/burgerQueries';
-import {
-  decodeReviewPageCursor,
-  encodeReviewPageCursor,
-} from 'libs/reviewPageCursor';
 
-import { fake, Timestamp } from './support/fakeFirestore';
+import { fake, Timestamp } from 'test-utils/fakeFirestore';
 
-vi.mock('firebase/firestore', () => import('./support/fakeFirestore'));
+vi.mock('firebase/firestore', () => import('test-utils/fakeFirestore'));
 vi.mock('utils/firebase', () => ({ database: {} }));
 
 const PAGE_SIZE = 10;
@@ -82,13 +78,4 @@ describe('fetchLatestReviewsPage', () => {
       expect((await idsOnPage(n)).ids).toEqual([]);
     }
   );
-});
-
-test('page cursors survive encoding', () => {
-  const cursor = { timestampSeconds: 1767355200, documentId: 'a:b' };
-  expect(decodeReviewPageCursor(encodeReviewPageCursor(cursor))).toEqual(
-    cursor
-  );
-  expect(decodeReviewPageCursor('x')).toBeNull();
-  expect(decodeReviewPageCursor('12:')).toBeNull();
 });

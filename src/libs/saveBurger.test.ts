@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createBurger, updateBurger } from 'libs/saveBurger';
 import type { Burger } from 'utils/types';
 
-import { buildCollectionSummary } from '../scripts/lib/rebuild-site-meta.mjs';
-import { fake, Timestamp } from './support/fakeFirestore';
+import { buildCollectionSummary } from '../../scripts/lib/rebuild-site-meta.mjs';
+import { fake, Timestamp } from 'test-utils/fakeFirestore';
 
-vi.mock('firebase/firestore', () => import('./support/fakeFirestore'));
+vi.mock('firebase/firestore', () => import('test-utils/fakeFirestore'));
 vi.mock('utils/firebase', () => ({ database: {} }));
 
 const SUMMARY = 'meta/collectionSummary';

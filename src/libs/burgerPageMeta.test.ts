@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
 import { buildBurgerPageMeta } from 'libs/burgerPageMeta';
-import { restaurantPriceRangeFromLevel } from 'utils/burgerPriceRange';
-import { postalAddressFromText } from 'utils/schemaPostalAddress';
 import type { Burger } from 'utils/types';
 
 const photo = (name: string) =>
@@ -52,28 +50,4 @@ describe('review page metadata', () => {
     expect(meta.image).toBeUndefined();
     expect(review.itemReviewed).not.toHaveProperty('image');
   });
-});
-
-test('addresses are split when they follow the usual format', () => {
-  expect(postalAddressFromText('101 E 19th St, New York, ny 10003 ')).toEqual({
-    '@type': 'PostalAddress',
-    streetAddress: '101 E 19th St',
-    addressLocality: 'New York',
-    addressRegion: 'NY',
-    postalCode: '10003',
-    addressCountry: 'US',
-  });
-  expect(postalAddressFromText('Somewhere')).toMatchObject({
-    streetAddress: 'Somewhere',
-  });
-});
-
-test.each([
-  [undefined, undefined],
-  [0, undefined],
-  [1, '$'],
-  [5, '$$$$$'],
-  [6, undefined],
-])('price level %s is %s', (level, expected) => {
-  expect(restaurantPriceRangeFromLevel(level)).toBe(expected);
 });

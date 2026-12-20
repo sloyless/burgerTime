@@ -39,5 +39,19 @@
     "frameworksBackend": {
       "region": "us-east1"
     }
-  }
+  },
+  "apphosting": [
+    {
+      "backendId": "burgertime",
+      "rootDir": ".",
+      "ignore": [
+        "node_modules",
+        ".git",
+        ".next",
+        ".firebase",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    }
+  ]
 }

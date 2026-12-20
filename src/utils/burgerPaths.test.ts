@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
-import { generateBurgerSlugBase, getBurgerPath } from 'utils/burgerPaths';
+import {
+  generateBurgerSlugBase,
+  getBurgerPath,
+  getCanonicalBurgerSlug,
+} from 'utils/burgerPaths';
 import { parseBurgerSlugParam } from 'utils/burgerUrlSegment';
 import type { Burger } from 'utils/types';
+
+const DOCUMENT_ID = 'abcdefghij0123456789';
+const timestamp = { seconds: 1767355200 } as unknown as Burger['timestamp'];
 
 describe('review links', () => {
   test.each([
@@ -19,9 +26,27 @@ describe('review links', () => {
     expect(parseBurgerSlugParam(slug)).toBe(slug);
   });
 
-  test('reviews without a slug or date link by id', () => {
-    expect(getBurgerPath({ id: 'abc', venue: 'A' } as Burger)).toBe(
-      '/burger/abc'
+  test('use the saved slug', () => {
+    const burger = { id: DOCUMENT_ID, slug: 'saved', venue: 'A', timestamp };
+    expect(getBurgerPath(burger)).toBe('/burger/saved');
+    expect(getCanonicalBurgerSlug(burger)).toBe('saved');
+  });
+
+  test('build a slug for older reviews without one', () => {
+    const burger = { id: DOCUMENT_ID, venue: 'A', burgerName: 'B', timestamp };
+    expect(getBurgerPath(burger)).toBe('/burger/a-b-2026-01-02');
+    expect(getCanonicalBurgerSlug(burger)).toBe('a-b-2026-01-02');
+  });
+
+  test('use the id for reviews without a slug or date', () => {
+    expect(getBurgerPath({ id: 'abc', venue: 'A' })).toBe('/burger/abc');
+    expect(getCanonicalBurgerSlug({ id: DOCUMENT_ID, venue: 'A' })).toBe(
+      DOCUMENT_ID
     );
+    expect(getCanonicalBurgerSlug({ venue: 'A Place' })).toBe('a-place');
+  });
+
+  test('go home when there is no review id', () => {
+    expect(getBurgerPath({ venue: 'A', slug: 'a' })).toBe('/');
   });
 });

@@ -28,6 +28,10 @@ type Props = {
   url: string;
 };
 
+/**
+ * Links use `prefetch={false}`: a list shows dozens of reviews, and preloading
+ * them all would mean dozens of requests. Hovering or touching still preloads.
+ */
 function Card({
   burger,
   featured = false,
@@ -51,6 +55,7 @@ function Card({
     return (
       <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-shadow hover:shadow-md lg:h-auto lg:min-h-48 lg:flex-row lg:items-stretch">
         <Link
+          prefetch={false}
           className={`group relative block aspect-5/3 w-full shrink-0 overflow-hidden bg-stone-100 lg:aspect-auto lg:min-h-48 lg:w-2/5 ${
             listPhoto ? '' : 'lg:hidden'
           }`}
@@ -74,6 +79,7 @@ function Card({
           <div className="flex min-w-0 flex-row gap-4">
             <div className="min-w-0 flex-1">
               <Link
+                prefetch={false}
                 className="flex items-start gap-1.5 text-brand-700 hover:text-brand-800 lg:gap-2"
                 href={url}
               >
@@ -131,6 +137,7 @@ function Card({
       <div className={featured ? '' : 'lg:flex lg:min-h-48 lg:items-stretch'}>
         {listPhoto ? (
           <Link
+            prefetch={false}
             className={`group relative block aspect-5/3 w-full cursor-pointer overflow-hidden bg-stone-100 ${
               featured
                 ? ''
@@ -152,6 +159,7 @@ function Card({
           <div className="flex min-w-0 flex-row gap-4">
             <div className="min-w-0 flex-1">
               <Link
+                prefetch={false}
                 className="block cursor-pointer text-brand-700 hover:text-brand-800"
                 href={getBurgerPath(burger as Burger)}
               >

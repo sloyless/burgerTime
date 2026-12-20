@@ -96,7 +96,8 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
   >(() => seeded?.listPagination);
   const pageCursorsRef = useRef<Map<number, string>>(new Map());
   const cursorsHydratedRef = useRef(false);
-  const skippedInitialClientFetchRef = useRef(false);
+  /** Server-rendered page 1 currently on screen, if any. */
+  const shownServerHomeRef = useRef(seeded);
 
   const totalPages = Math.max(1, Math.ceil(totalReviews / PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
@@ -145,16 +146,21 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
 
     const page = Math.max(1, requestedPage);
 
-    if (
-      reloadToken === 0 &&
-      page <= 1 &&
-      !afterParam &&
-      initialHome &&
-      !skippedInitialClientFetchRef.current
-    ) {
-      skippedInitialClientFetchRef.current = true;
+    if (reloadToken === 0 && page <= 1 && !afterParam && initialHome) {
+      if (shownServerHomeRef.current !== initialHome) {
+        shownServerHomeRef.current = initialHome;
+        const burgers = burgersFromInitial(initialHome);
+        setPageItems(burgers.pageItems);
+        setTopTenBurgers(burgers.topTen);
+        setCollectionStats(initialHome.stats);
+        setTotalReviews(initialHome.count);
+        setListPagination(initialHome.listPagination);
+        setLoadError(false);
+        setLoading(false);
+      }
       return;
     }
+    shownServerHomeRef.current = null;
 
     if (page > 1 && !afterParam) {
       const cursor =
@@ -182,6 +188,14 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
         const { fetchHomePageData } = await import('libs/burgerQueries');
         const data = await fetchHomePageData(page, PAGE_SIZE, {
           afterParam,
+          overview:
+            initialHome && reloadToken === 0
+              ? {
+                  count: initialHome.count,
+                  stats: initialHome.stats,
+                  topTen: burgersFromInitial(initialHome).topTen,
+                }
+              : undefined,
           storedCursors: pageCursorsRef.current,
         });
 
@@ -354,6 +368,7 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
                 <li key={burger.id} className="text-stone-800">
                   <Link
                     href={getBurgerPath(burger)}
+                    prefetch={false}
                     className="block hover:text-brand-700"
                   >
                     <span className="font-venue">{burger.venue}</span>

@@ -2,7 +2,8 @@
  * Speed up existing burger photos:
  *   1. Create a small `imageCard` for reviews that only have a full-size photo,
  *      or whose card is far too heavy (Safari uploads used to be large PNGs).
- *   2. Set a long cache header on every photo a review uses.
+ *   2. Create an `imageMedium` for the review page when the photo is large.
+ *   3. Set a long cache header on every photo a review uses.
  *
  * Original photos and old cards are never overwritten or deleted. Safe to run
  * again: finished reviews are skipped.
@@ -26,8 +27,11 @@ import { fetchAllBurgers, getDb } from './lib/admin-init.mjs';
 import {
   cardObjectPath,
   createCardImage,
+  createMediumImage,
   downloadUrl,
   HEAVY_CARD_BYTES,
+  HEAVY_PHOTO_BYTES,
+  mediumObjectPath,
   PHOTO_CACHE_CONTROL,
   photoObjectPath,
 } from './lib/burger-photos.mjs';
@@ -58,6 +62,7 @@ if (!bucketName) {
 const bucket = getStorage().bucket(bucketName);
 
 const failures = [];
+const kilobytes = (bytes) => `${Math.round(bytes / 1024)} KB`;
 const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 /** Runs `worker` over `items`, a few at a time; one failure doesn't stop the rest. */
@@ -82,16 +87,9 @@ async function setCacheHeader(file, currentValue) {
   await file.setMetadata({ cacheControl: PHOTO_CACHE_CONTROL });
 }
 
-async function createCard(review) {
-  const [original] = await bucket.file(review.photoPath).download();
-  const card = await createCardImage(original);
-
-  const cardPath = cardObjectPath(review.photoPath, {
-    replacement: Boolean(review.imageCard),
-  });
-  const cardFile = bucket.file(cardPath);
+async function saveImage(path, contents) {
   const token = randomUUID();
-  await cardFile.save(card, {
+  await bucket.file(path).save(contents, {
     resumable: false,
     metadata: {
       cacheControl: PHOTO_CACHE_CONTROL,
@@ -99,27 +97,48 @@ async function createCard(review) {
       metadata: { firebaseStorageDownloadTokens: token },
     },
   });
+  return downloadUrl(bucketName, path, token);
+}
 
-  // Only link the card if nobody changed the photo while this was running.
+async function createSmallerImages(review) {
+  const [original] = await bucket.file(review.photoPath).download();
+  const fields = {};
+  const sizes = [];
+
+  if (review.needsCard) {
+    const card = await createCardImage(original);
+    const path = cardObjectPath(review.photoPath, {
+      replacement: Boolean(review.imageCard),
+    });
+    fields.imageCard = await saveImage(path, card);
+    sizes.push(`card ${kilobytes(card.length)}`);
+  }
+  if (review.needsMedium) {
+    const medium = await createMediumImage(original);
+    const path = mediumObjectPath(review.photoPath);
+    fields.imageMedium = await saveImage(path, medium);
+    sizes.push(`medium ${kilobytes(medium.length)}`);
+  }
+
+  // Only link the new images if nobody changed the photo while this was running.
   const ref = db.collection('burgers').doc(review.id);
   const linked = await db.runTransaction(async (transaction) => {
     const current = (await transaction.get(ref)).data();
     if (
       !current ||
       current.image !== review.image ||
-      current.imageCard !== review.imageCard
+      current.imageCard !== review.imageCard ||
+      current.imageMedium !== review.imageMedium
     ) {
       return false;
     }
-    transaction.update(ref, {
-      imageCard: downloadUrl(bucketName, cardPath, token),
-    });
+    transaction.update(ref, fields);
     return true;
   });
 
   console.log(
     linked
-      ? `  ${review.id}: ${megabytes(original.length)} → ${Math.round(card.length / 1024)} KB`
+      ? `  ${review.id}: ${megabytes(original.length)} → ${sizes.join(', ')}`
       : `  ${review.id}: photo changed during the run; left alone`
   );
 }
@@ -143,6 +162,7 @@ for (const { id, data } of docs) {
     id,
     image: data.image,
     imageCard: data.imageCard,
+    imageMedium: data.imageMedium,
     photoPath,
     cardPath: photoObjectPath(data.imageCard, bucketName),
   });
@@ -159,6 +179,10 @@ await forEachLimited(reviews, async (review) => {
   review.cardCache = card?.[0].cacheControl;
   const cardBytes = card ? Number(card[0].size) : 0;
   review.needsCard = !review.imageCard || cardBytes > HEAVY_CARD_BYTES;
+  review.needsMedium =
+    review.photoBytes > HEAVY_PHOTO_BYTES &&
+    photoObjectPath(review.imageMedium, bucketName) !==
+      mediumObjectPath(review.photoPath);
   review.needsCache =
     review.photoCache !== PHOTO_CACHE_CONTROL ||
     (review.cardPath != null && review.cardCache !== PHOTO_CACHE_CONTROL);
@@ -166,15 +190,22 @@ await forEachLimited(reviews, async (review) => {
 });
 
 const readable = reviews.filter((review) => review.ready);
-const pending = readable.filter((r) => r.needsCard || r.needsCache);
+const pending = readable.filter(
+  (r) => r.needsCard || r.needsMedium || r.needsCache
+);
 const needCards = readable.filter((r) => r.needsCard);
-const originalBytes = needCards.reduce((sum, r) => sum + r.photoBytes, 0);
+const needMedium = readable.filter((r) => r.needsMedium);
+const totalSize = (list) =>
+  megabytes(list.reduce((sum, r) => sum + r.photoBytes, 0));
 
 console.log(
   `Scanned ${docs.length} reviews (${withoutPhoto} without a photo).`
 );
 console.log(
-  `  ${needCards.length} need a new card image (${megabytes(originalBytes)} of originals)`
+  `  ${needCards.length} need a new card image (${totalSize(needCards)} of originals)`
+);
+console.log(
+  `  ${needMedium.length} need a medium image (${totalSize(needMedium)} of originals)`
 );
 console.log(
   `  ${readable.filter((r) => r.needsCache).length} need a cache header`
@@ -194,7 +225,9 @@ if (!APPLY) {
 } else if (selected.length > 0) {
   console.log(`\nUpdating ${selected.length} review(s)…`);
   await forEachLimited(selected, async (review) => {
-    if (review.needsCard) await createCard(review);
+    if (review.needsCard || review.needsMedium) {
+      await createSmallerImages(review);
+    }
     await setCacheHeader(bucket.file(review.photoPath), review.photoCache);
     if (review.cardPath) {
       await setCacheHeader(bucket.file(review.cardPath), review.cardCache);

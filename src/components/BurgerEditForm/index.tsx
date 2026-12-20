@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  deleteField,
   doc,
   type DocumentData,
   Timestamp,
@@ -24,6 +25,7 @@ import {
   dateInputValueToUtcDate,
   timestampToDateInputValue,
 } from 'functions';
+import { burgerImageReferencesEqual } from 'libs/burgerPhotoRefs';
 import { syncCollectionSummaryAfterUpdate } from 'libs/collectionSummary';
 import { syncSearchIndexAfterUpdate } from 'libs/searchIndex';
 import { syncSitemapAfterUpdate } from 'libs/sitemap';
@@ -136,6 +138,10 @@ function BurgerEditForm({
         venue: values.venue,
         ...(image ? { image } : {}),
         ...(imageCard ? { imageCard } : {}),
+        // The medium copy belongs to the old photo.
+        ...(image && !burgerImageReferencesEqual(image, initial.image)
+          ? { imageMedium: deleteField() }
+          : {}),
       });
 
       const afterBurger: Burger = {

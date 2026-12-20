@@ -13,6 +13,8 @@ export interface Burger {
   image?: string;
   /** Smaller WebP for list/card layouts (optional; older reviews use `image` only). */
   imageCard?: string;
+  /** Resized copy of a large older `image`, for the review page (optional). */
+  imageMedium?: string;
   meat?: number;
   notes?: string;
   price?: number;

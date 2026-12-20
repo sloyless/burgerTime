@@ -10,6 +10,13 @@ const CARD_QUALITY = 78;
 /** Cards are normally 15–90 KB; anything above this is worth recreating. */
 export const HEAVY_CARD_BYTES = 150 * 1024;
 
+/** Review pages show photos up to about 1000px wide; 1600 stays sharp on phones and laptops. */
+const MEDIUM_MAX_DIMENSION = 1600;
+const MEDIUM_QUALITY = 80;
+
+/** Photos under this size are fine to show as they are. */
+export const HEAVY_PHOTO_BYTES = 400 * 1024;
+
 const PHOTO_PREFIX = 'burgers/';
 
 /**
@@ -42,20 +49,35 @@ export function cardObjectPath(photoPath, { replacement = false } = {}) {
   return `${base}${replacement ? '-small' : ''}_card.webp`;
 }
 
+/** `burgers/abc.jpeg` → `burgers/abc_medium.webp` (matched in src/libs/burgerPhotoRefs.ts). */
+export function mediumObjectPath(photoPath) {
+  return `${photoPath.replace(/\.[^./]+$/, '')}_medium.webp`;
+}
+
 export function downloadUrl(bucketName, path, token) {
   return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 }
 
-/** Small WebP for list layouts; `rotate()` applies the camera's EXIF orientation. */
-export function createCardImage(original) {
+/** `rotate()` applies the camera's EXIF orientation. */
+function resizeToWebp(original, maxDimension, quality) {
   return sharp(original)
     .rotate()
     .resize({
-      width: CARD_MAX_DIMENSION,
-      height: CARD_MAX_DIMENSION,
+      width: maxDimension,
+      height: maxDimension,
       fit: 'inside',
       withoutEnlargement: true,
     })
-    .webp({ quality: CARD_QUALITY })
+    .webp({ quality })
     .toBuffer();
+}
+
+/** Small copy for lists. */
+export function createCardImage(original) {
+  return resizeToWebp(original, CARD_MAX_DIMENSION, CARD_QUALITY);
+}
+
+/** Larger copy for the review page. */
+export function createMediumImage(original) {
+  return resizeToWebp(original, MEDIUM_MAX_DIMENSION, MEDIUM_QUALITY);
 }

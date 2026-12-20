@@ -1,22 +1,6 @@
-/** Pure URL path helpers (no Firebase). Detail pages read the segment via `useBurgerUrlSegment`. */
+/** Pure URL path helpers (no Firebase). */
 
 const FIRESTORE_ID_PATTERN = /^[a-zA-Z0-9]{20}$/;
-
-const BURGER_DETAIL_PATH = /^\/burger\/([^/]+)$/;
-
-/** Read slug from `/burger/{segment}` (static export + Hosting rewrite). */
-export function getBurgerUrlSegmentFromAsPath(asPath: string): string {
-  const pathOnly = asPath.split('?')[0].split('#')[0];
-  const match = pathOnly.match(BURGER_DETAIL_PATH);
-  if (!match) return '';
-  let segment: string;
-  try {
-    segment = decodeURIComponent(match[1]);
-  } catch {
-    segment = match[1];
-  }
-  return segment === '[slug]' ? '' : segment;
-}
 
 export function looksLikeFirestoreDocumentId(value: string): boolean {
   return FIRESTORE_ID_PATTERN.test(value);
@@ -47,7 +31,7 @@ export function extractLegacyDocumentIdFromSlug(
   return looksLikeFirestoreDocumentId(candidate) ? candidate : null;
 }
 
-/** Decode and validate `context.params.slug` for burger detail GSSP. */
+/** Decode and validate `context.params.slug` for the burger detail page. */
 export function parseBurgerSlugParam(
   raw: string | string[] | undefined
 ): string | null {

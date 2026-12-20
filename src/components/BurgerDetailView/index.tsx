@@ -13,6 +13,7 @@ import ScoreBadge from 'components/ScoreBadge';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBan } from '@fortawesome/free-solid-svg-icons';
 import { calculateTimestamp, getFormattedDate } from 'functions';
+import { pickBurgerImageReference } from 'libs/burgerPhotoRefs';
 import type { Burger } from 'utils/types';
 import { STACK_SPACE_CLASSNAME } from 'theme/layout';
 
@@ -25,6 +26,7 @@ function BurgerDetailView({ burger, score }: Readonly<Props>) {
   const timestampDate = calculateTimestamp(burger?.timestamp?.seconds);
   const timestampISO = timestampDate?.toISOString();
   const locationBurger = burger as Burger;
+  const photo = pickBurgerImageReference(locationBurger, 'detail');
 
   const ratingPairs = [
     [BURGER_RATING_FIELDS[0], BURGER_RATING_FIELDS[1]],
@@ -83,16 +85,16 @@ function BurgerDetailView({ burger, score }: Readonly<Props>) {
               <ScoreBadge score={score} />
             </Col>
           </Row>
-          {!burger.image ? (
+          {!photo ? (
             <div className="mt-4 md:hidden">
               <ScoreBadge score={score} />
             </div>
           ) : null}
         </div>
-        {burger.image ? (
+        {photo ? (
           <div className="relative aspect-5/3 w-full bg-stone-100">
             <BurgerPhoto
-              src={burger.image}
+              src={photo}
               alt={burger.burgerName}
               layout="detail"
               priority

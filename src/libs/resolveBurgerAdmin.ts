@@ -4,20 +4,16 @@ import {
   extractLegacyDocumentIdFromSlug,
   looksLikeFirestoreDocumentId,
 } from 'utils/burgerUrlSegment';
-import {
-  docToServerBurger,
-  serverBurgerToBurger,
-  type ServerBurger,
-} from 'utils/serverBurger';
+import { docToServerBurger, type ServerBurger } from 'utils/serverBurger';
 
-import { burgerMatchesUrlSegment } from './burgerMatchesUrlSegment';
 import { getAdminFirestore } from './firebaseAdmin';
 
 const BURGERS = 'burgers';
-/** Legacy reviews without a stored `slug` — match computed canonical segment. */
-const LEGACY_SLUG_SCAN_LIMIT = 500;
 
-/** Firestore read for burger detail SSR on Firebase Hosting (Admin SDK + ADC). */
+/**
+ * Finds a review by URL (Admin SDK + ADC). Every review stores its `slug`, so
+ * unknown URLs cost one lookup rather than a scan.
+ */
 export async function resolveBurgerByUrlSegment(
   urlSegment: string
 ): Promise<ServerBurger | null> {
@@ -45,19 +41,6 @@ export async function resolveBurgerByUrlSegment(
   if (!slugSnap.empty) {
     const doc = slugSnap.docs[0];
     return docToServerBurger(doc.id, doc.data() as DocumentData);
-  }
-
-  const recentSnap = await db
-    .collection(BURGERS)
-    .orderBy('timestamp', 'desc')
-    .limit(LEGACY_SLUG_SCAN_LIMIT)
-    .get();
-
-  for (const doc of recentSnap.docs) {
-    const burger = docToServerBurger(doc.id, doc.data() as DocumentData);
-    if (burgerMatchesUrlSegment(serverBurgerToBurger(burger), urlSegment)) {
-      return burger;
-    }
   }
 
   return null;

@@ -15,6 +15,7 @@ import { storage } from 'utils/firebaseStorage';
 import {
   burgerImageReferencesEqual,
   companionCardStoragePath,
+  companionMediumStoragePath,
   isBurgerStorageObjectPath,
   isBurgerStoragePhotoUrl,
   storagePathFromDownloadUrl,
@@ -65,6 +66,11 @@ export async function deleteBurgerPhoto(
   const cardPath = companionCardStoragePath(path);
   if (cardPath) {
     await deleteStoragePath(cardPath);
+  }
+
+  const mediumPath = companionMediumStoragePath(path);
+  if (mediumPath) {
+    await deleteStoragePath(mediumPath);
   }
 }
 

@@ -1,0 +1,54 @@
+import sharp from 'sharp';
+
+/** Keep in sync with PHOTO_CACHE_CONTROL in src/libs/storage.ts. */
+export const PHOTO_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+/** Keep in sync with DEFAULT_CARD in src/utils/prepareImageForUpload.ts. */
+const CARD_MAX_DIMENSION = 640;
+const CARD_QUALITY = 78;
+
+const PHOTO_PREFIX = 'burgers/';
+
+/**
+ * Object path for a stored photo: a `burgers/...` path, or a download URL for
+ * `bucketName`. Returns null for anything else (external URLs, other buckets).
+ */
+export function photoObjectPath(reference, bucketName) {
+  const value = typeof reference === 'string' ? reference.trim() : '';
+  if (!value) return null;
+  if (value.startsWith(PHOTO_PREFIX)) return value;
+
+  try {
+    const url = new URL(value);
+    if (url.hostname !== 'firebasestorage.googleapis.com') return null;
+    const match = url.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/);
+    if (!match || decodeURIComponent(match[1]) !== bucketName) return null;
+    const path = decodeURIComponent(match[2]);
+    return path.startsWith(PHOTO_PREFIX) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `burgers/abc.jpeg` → `burgers/abc_card.webp` */
+export function cardObjectPath(photoPath) {
+  return `${photoPath.replace(/\.[^./]+$/, '')}_card.webp`;
+}
+
+export function downloadUrl(bucketName, path, token) {
+  return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+}
+
+/** Small WebP for list layouts; `rotate()` applies the camera's EXIF orientation. */
+export function createCardImage(original) {
+  return sharp(original)
+    .rotate()
+    .resize({
+      width: CARD_MAX_DIMENSION,
+      height: CARD_MAX_DIMENSION,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .webp({ quality: CARD_QUALITY })
+    .toBuffer();
+}

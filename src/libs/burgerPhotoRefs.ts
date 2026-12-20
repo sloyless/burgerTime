@@ -1,5 +1,3 @@
-import { getFile } from './storage';
-
 const BURGER_PHOTO_PREFIX = 'burgers/';
 
 /** Decode a Firebase Storage download URL into an object path (e.g. `burgers/abc.jpg`). */
@@ -68,7 +66,7 @@ export function companionCardStoragePath(mainPath: string): string | null {
 }
 
 export type BurgerPhotoLayout =
-  'cardCompact' | 'cardFull' | 'featured' | 'detail';
+  'cardResponsive' | 'cardFull' | 'featured' | 'detail';
 
 /** List/card layouts prefer the smaller `imageCard` when present. */
 export function pickBurgerImageReference(
@@ -109,6 +107,7 @@ export async function resolveBurgerImageUrl(
   }
 
   try {
+    const { getFile } = await import('./storage');
     return await getFile(trimmed);
   } catch (error) {
     console.warn('Failed to resolve burger image path:', trimmed, error);

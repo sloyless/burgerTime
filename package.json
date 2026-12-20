@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "generate:sitemap": "node scripts/generate-sitemap.mjs",
+    "backfill:photos": "node scripts/backfill-burger-photos.mjs",
     "backfill:totals": "node scripts/backfill-burger-totals.mjs",
     "rebuild:meta": "node scripts/rebuild-site-meta.mjs",
     "db:sync": "node scripts/db-sync.mjs",
@@ -19,6 +20,7 @@
     "tsc": "npx tsc --noEmit"
   },
   "dependencies": {
+    "@ant-design/cssinjs": "^2.1.2",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",

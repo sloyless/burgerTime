@@ -40,6 +40,7 @@ export function useBurgerPhotoUpload({
           previousUrl,
           {
             retainCommittedUrl,
+            retainCommittedImageCard,
             previousImageCard: previousCard,
           }
         );

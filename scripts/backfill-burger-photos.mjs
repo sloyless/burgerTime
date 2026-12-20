@@ -1,0 +1,201 @@
+/**
+ * Speed up existing burger photos:
+ *   1. Create a small `imageCard` for reviews that only have a full-size photo.
+ *   2. Set a long cache header on every photo a review uses.
+ *
+ * Original photos are never replaced or deleted. Safe to run again: finished
+ * reviews are skipped.
+ *
+ * Prerequisites:
+ *   - .env.local with NEXT_PUBLIC_FIREBASE_PROJECT_ID and
+ *     NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+ *   - Application Default Credentials or GOOGLE_APPLICATION_CREDENTIALS
+ *
+ * Usage:
+ *   yarn backfill:photos                      # dry run (reads only)
+ *   yarn backfill:photos --apply --limit=1    # try one review first
+ *   yarn backfill:photos --apply              # write to Storage and Firestore
+ *
+ * Afterwards run `yarn rebuild:meta` so search results use the new cards.
+ */
+import { randomUUID } from 'node:crypto';
+import { getStorage } from 'firebase-admin/storage';
+
+import { fetchAllBurgers, getDb } from './lib/admin-init.mjs';
+import {
+  cardObjectPath,
+  createCardImage,
+  downloadUrl,
+  PHOTO_CACHE_CONTROL,
+  photoObjectPath,
+} from './lib/burger-photos.mjs';
+
+const CONCURRENCY = 4;
+
+const args = process.argv.slice(2);
+const limitArg = args.find((arg) => arg.startsWith('--limit='));
+const LIMIT = limitArg ? Number(limitArg.slice('--limit='.length)) : Infinity;
+const APPLY = args.includes('--apply');
+
+const unknownArgs = args.filter((arg) => arg !== '--apply' && arg !== limitArg);
+if (unknownArgs.length > 0) {
+  console.error(`Unknown option: ${unknownArgs.join(' ')}`);
+  process.exit(1);
+}
+if (limitArg && !(Number.isInteger(LIMIT) && LIMIT > 0)) {
+  console.error('--limit must be a whole number above 0.');
+  process.exit(1);
+}
+
+const db = getDb();
+const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+if (!bucketName) {
+  console.error('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET is not set.');
+  process.exit(1);
+}
+const bucket = getStorage().bucket(bucketName);
+
+const failures = [];
+const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+/** Runs `worker` over `items`, a few at a time; one failure doesn't stop the rest. */
+async function forEachLimited(items, worker) {
+  const queue = [...items];
+  const runNext = async () => {
+    while (queue.length > 0) {
+      const item = queue.shift();
+      try {
+        await worker(item);
+      } catch (error) {
+        failures.push(item.id);
+        console.error(`  ${item.id}: failed: ${error.message}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, runNext));
+}
+
+async function setCacheHeader(file, currentValue) {
+  if (currentValue === PHOTO_CACHE_CONTROL) return;
+  await file.setMetadata({ cacheControl: PHOTO_CACHE_CONTROL });
+}
+
+async function createCard(review) {
+  const [original] = await bucket.file(review.photoPath).download();
+  const card = await createCardImage(original);
+
+  const cardPath = cardObjectPath(review.photoPath);
+  const cardFile = bucket.file(cardPath);
+  const token = randomUUID();
+  await cardFile.save(card, {
+    resumable: false,
+    metadata: {
+      cacheControl: PHOTO_CACHE_CONTROL,
+      contentType: 'image/webp',
+      metadata: { firebaseStorageDownloadTokens: token },
+    },
+  });
+
+  // Only link the card if nobody changed the photo while this was running.
+  const ref = db.collection('burgers').doc(review.id);
+  const linked = await db.runTransaction(async (transaction) => {
+    const current = (await transaction.get(ref)).data();
+    if (!current || current.image !== review.image || current.imageCard) {
+      return false;
+    }
+    transaction.update(ref, {
+      imageCard: downloadUrl(bucketName, cardPath, token),
+    });
+    return true;
+  });
+
+  console.log(
+    linked
+      ? `  ${review.id}: ${megabytes(original.length)} → ${Math.round(card.length / 1024)} KB`
+      : `  ${review.id}: photo changed during the run; left alone`
+  );
+}
+
+const docs = await fetchAllBurgers();
+const reviews = [];
+let withoutPhoto = 0;
+const unsupported = [];
+
+for (const { id, data } of docs) {
+  if (!data.image && !data.imageCard) {
+    withoutPhoto += 1;
+    continue;
+  }
+  const photoPath = photoObjectPath(data.image, bucketName);
+  if (!photoPath) {
+    unsupported.push(id);
+    continue;
+  }
+  reviews.push({
+    id,
+    image: data.image,
+    photoPath,
+    cardPath: photoObjectPath(data.imageCard, bucketName),
+    needsCard: !data.imageCard,
+  });
+}
+
+// Read current file details up front, so the dry run reports real numbers.
+await forEachLimited(reviews, async (review) => {
+  const [photo, card] = await Promise.all([
+    bucket.file(review.photoPath).getMetadata(),
+    review.cardPath ? bucket.file(review.cardPath).getMetadata() : null,
+  ]);
+  review.photoBytes = Number(photo[0].size);
+  review.photoCache = photo[0].cacheControl;
+  review.cardCache = card?.[0].cacheControl;
+  review.needsCache =
+    review.photoCache !== PHOTO_CACHE_CONTROL ||
+    (review.cardPath != null && review.cardCache !== PHOTO_CACHE_CONTROL);
+  review.ready = true;
+});
+
+const readable = reviews.filter((review) => review.ready);
+const pending = readable.filter((r) => r.needsCard || r.needsCache);
+const needCards = readable.filter((r) => r.needsCard);
+const originalBytes = needCards.reduce((sum, r) => sum + r.photoBytes, 0);
+
+console.log(
+  `Scanned ${docs.length} reviews (${withoutPhoto} without a photo).`
+);
+console.log(
+  `  ${needCards.length} need a card image (${megabytes(originalBytes)} of originals)`
+);
+console.log(
+  `  ${readable.filter((r) => r.needsCache).length} need a cache header`
+);
+if (unsupported.length > 0) {
+  console.log(
+    `  ${unsupported.length} skipped, photo not in ${bucketName}: ${unsupported.join(', ')}`
+  );
+}
+
+const selected = pending.slice(0, LIMIT);
+
+if (!APPLY) {
+  console.log(
+    `\nDry run, nothing written. Pass --apply to update ${selected.length} review(s).`
+  );
+} else if (selected.length > 0) {
+  console.log(`\nUpdating ${selected.length} review(s)…`);
+  await forEachLimited(selected, async (review) => {
+    if (review.needsCard) await createCard(review);
+    await setCacheHeader(bucket.file(review.photoPath), review.photoCache);
+    if (review.cardPath) {
+      await setCacheHeader(bucket.file(review.cardPath), review.cardCache);
+    }
+  });
+  console.log('\nDone. Run `yarn rebuild:meta` to refresh search results.');
+}
+
+if (failures.length > 0) {
+  console.error(
+    `\n${failures.length} review(s) failed: ${failures.join(', ')}. Run again to retry.`
+  );
+  process.exitCode = 1;
+}

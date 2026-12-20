@@ -40,6 +40,16 @@ export const getHomeStaticProps: GetStaticProps<HomePageProps> = async () => {
     };
   } catch (error) {
     console.error('Home page static props failed:', error);
+
+    // While live, throwing makes Next keep serving the last good page.
+    // Builds and local dev fall back to loading reviews in the browser.
+    const isLiveServer =
+      process.env.NODE_ENV === 'production' &&
+      process.env.NEXT_PHASE !== 'phase-production-build';
+    if (isLiveServer) {
+      throw error;
+    }
+
     return {
       props: { initialHome: null },
       revalidate: 60,

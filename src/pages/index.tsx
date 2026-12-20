@@ -17,7 +17,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faStar } from '@fortawesome/free-solid-svg-icons';
 import HomeBurgerStats from 'components/HomeBurgerStats';
 import SiteWordmark from 'components/SiteWordmark';
-import { fetchHomePageData } from 'libs/burgerQueries';
 import {
   HOME_PAGE_SIZE,
   type HomePageInitialData,
@@ -28,7 +27,7 @@ import {
   readStoredPageCursors,
   writeStoredPageCursors,
 } from 'libs/reviewPageCursorStorage';
-import { getBurgerPath } from 'utils/burgerSlug';
+import { getBurgerPath } from 'utils/burgerPaths';
 import {
   buildTopTenPathLookup,
   isBurgerInTopTenLookup,
@@ -179,6 +178,8 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
 
     void (async () => {
       try {
+        // Page 1 is server-rendered, so most visits never need Firestore.
+        const { fetchHomePageData } = await import('libs/burgerQueries');
         const data = await fetchHomePageData(page, PAGE_SIZE, {
           afterParam,
           storedCursors: pageCursorsRef.current,

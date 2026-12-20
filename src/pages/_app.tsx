@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import { EB_Garamond, Roboto } from 'next/font/google';
 import type { AppProps } from 'next/app';
 import { useRouter } from 'next/router';
 import { App, ConfigProvider } from 'antd';
@@ -9,6 +10,19 @@ import ProtectedRoute from 'components/ProtectedRoute';
 import SiteGoogleAnalytics from 'components/SiteGoogleAnalytics';
 import { antdTheme } from 'theme/antd';
 
+const garamond = EB_Garamond({
+  display: 'swap',
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+});
+
+const roboto = Roboto({
+  display: 'swap',
+  preload: false,
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+});
+
 const protectedRoutes = ['/add'];
 
 function BurgerApp({ Component, pageProps }: AppProps) {
@@ -17,6 +31,13 @@ function BurgerApp({ Component, pageProps }: AppProps) {
   return (
     <ConfigProvider theme={antdTheme}>
       <App>
+        {/* On :root so `body` and Ant Design popups get the fonts too. */}
+        <style jsx global>{`
+          :root {
+            --font-eb-garamond: ${garamond.style.fontFamily};
+            --font-roboto: ${roboto.style.fontFamily};
+          }
+        `}</style>
         <AuthProvider>
           <Head>
             <meta charSet="utf-8" />

@@ -64,7 +64,8 @@ export default defineConfig([
       'react/no-did-update-set-state': 'off',
       'react/no-multi-comp': 'off',
       'react/no-string-refs': 'warn',
-      'react/no-unknown-property': 'warn',
+      // `<style jsx global>` is styled-jsx, built into Next.
+      'react/no-unknown-property': ['warn', { ignore: ['jsx', 'global'] }],
       'react/no-unused-class-component-methods': 'warn',
       'react/no-unused-state': 'warn',
       'react/prop-types': 'off',

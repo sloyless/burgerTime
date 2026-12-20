@@ -16,6 +16,8 @@ type Props = {
   imageAlt?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   noIndex?: boolean;
+  /** Review author — HTML meta and Open Graph article tags. */
+  author?: { name: string; url?: string; sameAs?: readonly string[] };
   /** ISO 8601 — used for article pages (burger reviews). */
   publishedTime?: string;
   title: string;
@@ -27,6 +29,7 @@ type Props = {
 };
 
 function PageMeta({
+  author,
   canonicalPath,
   description = DEFAULT_DESCRIPTION,
   image,
@@ -54,6 +57,7 @@ function PageMeta({
     <Head>
       <title>{pageTitle}</title>
       <meta name="description" content={description} />
+      {author ? <meta name="author" content={author.name} /> : null}
       {noIndex ? <meta name="robots" content="noindex, nofollow" /> : null}
       <link rel="canonical" href={canonicalUrl} />
       {pagination?.prev ? (
@@ -75,6 +79,14 @@ function PageMeta({
       {type === 'article' && publishedTime ? (
         <meta property="article:published_time" content={publishedTime} />
       ) : null}
+      {type === 'article' && author?.url ? (
+        <meta property="article:author" content={author.url} />
+      ) : null}
+      {type === 'article' && author?.sameAs
+        ? author.sameAs.map((profileUrl) => (
+            <meta key={profileUrl} property="article:author" content={profileUrl} />
+          ))
+        : null}
 
       <meta name="twitter:card" content={twitterCard} />
       <meta name="twitter:title" content={pageTitle} />

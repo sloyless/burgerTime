@@ -13,11 +13,11 @@ function StatsCard({
   title,
   icon,
   children,
-}: {
+}: Readonly<{
   title: string;
   icon: IconDefinition;
   children: ReactNode;
-}) {
+}>) {
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
       <h3 className="mb-3 flex items-center gap-2 font-serif text-lg font-bold text-stone-900">
@@ -33,7 +33,7 @@ function StatsCard({
   );
 }
 
-function StatRow({ label, value }: { label: string; value: string }) {
+function StatRow({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="flex items-baseline justify-between gap-3 text-sm">
       <span className="text-stone-500">{label}</span>

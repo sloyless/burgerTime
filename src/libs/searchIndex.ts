@@ -84,6 +84,27 @@ export function searchEntryToBurger(entry: SearchIndexEntry): Burger {
   };
 }
 
+const TEXT_FIELDS = [
+  'slug',
+  'venue',
+  'burgerName',
+  'address',
+  'notes',
+  'cookType',
+  'image',
+  'imageCard',
+] as const;
+const RATING_FIELDS = [
+  'total',
+  'appearance',
+  'bun',
+  'meat',
+  'cheese',
+  'veg',
+  'sauce',
+] as const;
+const NOT_APPLICABLE_FIELDS = ['cheeseNA', 'vegNA', 'sauceNA'] as const;
+
 /** Firestore rejects `undefined` on optional fields — omit them entirely. */
 export function buildSearchIndexEntry(burger: Burger): SearchIndexEntry {
   const seconds =
@@ -94,28 +115,17 @@ export function buildSearchIndexEntry(burger: Burger): SearchIndexEntry {
     timestampSeconds: seconds,
   };
 
-  if (burger.slug) entry.slug = burger.slug;
-  if (burger.venue) entry.venue = burger.venue;
-  if (burger.burgerName) entry.burgerName = burger.burgerName;
-  if (burger.address) entry.address = burger.address;
-  if (burger.notes) entry.notes = burger.notes;
-  if (burger.cookType) entry.cookType = burger.cookType;
-  if (burger.image && typeof burger.image === 'string') {
-    entry.image = burger.image;
+  for (const field of TEXT_FIELDS) {
+    const value = burger[field];
+    if (value && typeof value === 'string') entry[field] = value;
   }
-  if (burger.imageCard && typeof burger.imageCard === 'string') {
-    entry.imageCard = burger.imageCard;
+  for (const field of RATING_FIELDS) {
+    const value = burger[field];
+    if (value != null) entry[field] = value;
   }
-  if (burger.total != null) entry.total = burger.total;
-  if (burger.appearance != null) entry.appearance = burger.appearance;
-  if (burger.bun != null) entry.bun = burger.bun;
-  if (burger.meat != null) entry.meat = burger.meat;
-  if (burger.cheese != null) entry.cheese = burger.cheese;
-  if (burger.veg != null) entry.veg = burger.veg;
-  if (burger.sauce != null) entry.sauce = burger.sauce;
-  if (burger.cheeseNA) entry.cheeseNA = true;
-  if (burger.vegNA) entry.vegNA = true;
-  if (burger.sauceNA) entry.sauceNA = true;
+  for (const field of NOT_APPLICABLE_FIELDS) {
+    if (burger[field]) entry[field] = true;
+  }
 
   return entry;
 }
@@ -149,10 +159,6 @@ async function fetchManifest(): Promise<SearchIndexManifest | null> {
   return snap.data() as SearchIndexManifest;
 }
 
-function chunkIdForIndex(index: number): string {
-  return String(index);
-}
-
 function chunkDocRef(chunkId: string) {
   return doc(database, 'meta', 'searchIndex', 'chunks', chunkId);
 }
@@ -160,16 +166,14 @@ function chunkDocRef(chunkId: string) {
 async function fetchEntriesFromChunks(
   manifest: SearchIndexManifest
 ): Promise<SearchIndexEntry[]> {
-  const entries: SearchIndexEntry[] = [];
-
-  for (const chunkId of manifest.chunkIds) {
-    const chunkSnap = await getDoc(chunkDocRef(chunkId));
-    if (!chunkSnap.exists()) continue;
-    const chunk = chunkSnap.data() as SearchIndexChunkDoc;
-    entries.push(...Object.values(chunk.entries ?? {}));
-  }
-
-  return entries;
+  const chunkSnaps = await Promise.all(
+    manifest.chunkIds.map((chunkId) => getDoc(chunkDocRef(chunkId)))
+  );
+  return chunkSnaps.flatMap((chunkSnap) =>
+    chunkSnap.exists()
+      ? Object.values((chunkSnap.data() as SearchIndexChunkDoc).entries ?? {})
+      : []
+  );
 }
 
 /** Load compact search rows (cached per manifest `updatedAt`). */
@@ -179,7 +183,7 @@ export async function fetchSearchIndexEntries(): Promise<SearchIndexEntry[]> {
 
   const updatedAtMs = manifest.updatedAt.toMillis();
   const cached = readSessionCache();
-  if (cached && cached.updatedAtMs === updatedAtMs) {
+  if (cached?.updatedAtMs === updatedAtMs) {
     return cached.entries;
   }
 
@@ -205,7 +209,7 @@ export async function prepareSearchIndexSave(
 
   const manifest = manifestSnap.data() as SearchIndexManifest;
   const knownChunkId = manifest.entryChunk[burgerId];
-  let chunkId = knownChunkId ?? manifest.chunkIds.at(-1) ?? chunkIdForIndex(0);
+  let chunkId = knownChunkId ?? manifest.chunkIds.at(-1) ?? String(0);
 
   const chunkSnap = await transaction.get(chunkDocRef(chunkId));
   let entries = chunkSnap.exists()
@@ -213,7 +217,7 @@ export async function prepareSearchIndexSave(
     : {};
 
   if (!knownChunkId && Object.keys(entries).length >= CHUNK_MAX_ENTRIES) {
-    chunkId = chunkIdForIndex(manifest.chunkIds.length);
+    chunkId = String(manifest.chunkIds.length);
     entries = {};
   }
 

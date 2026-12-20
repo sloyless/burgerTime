@@ -86,9 +86,7 @@ function BurgerAdminControls({
   return (
     <div className="mb-4 flex items-center justify-end gap-3">
       {problem ? (
-        <p className="font-sans text-sm text-stone-600" role="status">
-          {problem}
-        </p>
+        <output className="font-sans text-sm text-stone-600">{problem}</output>
       ) : null}
       <Button
         type="button"

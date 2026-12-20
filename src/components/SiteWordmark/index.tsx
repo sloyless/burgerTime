@@ -25,7 +25,7 @@ function SiteWordmark({
         alt=""
         width={40}
         height={33}
-        priority={priority}
+        preload={priority}
         aria-hidden
         className={`w-auto shrink-0 ${logoClassName}`}
       />

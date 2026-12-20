@@ -15,7 +15,9 @@ function CompactCardSkeleton() {
   );
 }
 
-function FullCardSkeleton({ featured = false }: { featured?: boolean }) {
+function FullCardSkeleton({
+  featured = false,
+}: Readonly<{ featured?: boolean }>) {
   return (
     <div
       className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${

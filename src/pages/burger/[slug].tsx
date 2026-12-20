@@ -9,7 +9,7 @@ export {
 export default function BurgerPage({
   slug,
   initialBurger,
-}: BurgerDetailPageProps) {
+}: Readonly<BurgerDetailPageProps>) {
   return (
     <BurgerReview
       key={initialBurger.id}

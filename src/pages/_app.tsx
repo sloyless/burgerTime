@@ -23,7 +23,7 @@ const roboto = Roboto({
   subsets: ['latin'],
 });
 
-const protectedRoutes = ['/add'];
+const protectedRoutes = new Set(['/add']);
 
 function BurgerApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
@@ -50,7 +50,7 @@ function BurgerApp({ Component, pageProps }: AppProps) {
             <meta name="theme-color" content="#1c1917" />
           </Head>
           <ErrorBoundary>
-            {protectedRoutes.includes(router.pathname) ? (
+            {protectedRoutes.has(router.pathname) ? (
               <ProtectedRoute requireAdmin>
                 <Component {...pageProps} />
               </ProtectedRoute>

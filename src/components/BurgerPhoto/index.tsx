@@ -72,7 +72,7 @@ function BurgerPhotoInner({
       alt={alt}
       fill={fill}
       sizes={sizes}
-      priority={priority}
+      preload={priority}
       loading={priority ? undefined : 'lazy'}
       fetchPriority={priority ? 'high' : 'low'}
       className={className}

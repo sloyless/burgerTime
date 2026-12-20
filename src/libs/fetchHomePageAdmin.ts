@@ -61,10 +61,7 @@ function totalReviewCountFromSummary(summary: SummaryDoc): number {
   return summary.totalReviewCount ?? summary.scoreCount ?? 0;
 }
 
-function adminDocToServerBurger(
-  id: string,
-  data: DocumentData
-): ServerBurger {
+function adminDocToServerBurger(id: string, data: DocumentData): ServerBurger {
   return docToServerBurger(id, data);
 }
 
@@ -72,8 +69,7 @@ function cursorFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData>
 ): ReviewPageCursor | null {
   const timestamp = snap.data().timestamp as
-    | { seconds?: number; _seconds?: number }
-    | undefined;
+    { seconds?: number; _seconds?: number } | undefined;
   const seconds = timestamp?.seconds ?? timestamp?._seconds;
   if (seconds == null) return null;
   return { timestampSeconds: seconds, documentId: snap.id };
@@ -119,7 +115,7 @@ async function fetchLatestReviewsAdmin(
   const items = snap.docs.map((doc) =>
     adminDocToServerBurger(doc.id, doc.data())
   );
-  const last = snap.docs[snap.docs.length - 1];
+  const last = snap.docs.at(-1);
   return {
     items,
     nextPageCursor: last ? cursorFromSnapshot(last) : null,

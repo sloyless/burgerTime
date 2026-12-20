@@ -8,6 +8,7 @@ import {
 
 import { burgerImageReferencesEqual } from 'libs/burgerPhotoRefs';
 import { prepareCollectionSummarySave } from 'libs/collectionSummary';
+import { markReviewSaved } from 'libs/recentSave';
 import { prepareSearchIndexSave } from 'libs/searchIndex';
 import { database } from 'utils/firebase';
 import type { Burger } from 'utils/types';
@@ -41,6 +42,7 @@ export async function createBurger(burger: Burger): Promise<Burger> {
     transaction.set(ref, burger);
     writeMeta();
   });
+  markReviewSaved();
 
   return saved;
 }
@@ -73,4 +75,5 @@ export async function updateBurger(
     });
     writeMeta();
   });
+  markReviewSaved();
 }

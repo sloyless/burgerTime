@@ -23,6 +23,7 @@ import {
   type HomePageProps,
 } from 'libs/homePageTypes';
 import type { BurgerCollectionStats } from 'libs/burgerStats';
+import { fetchNewerHomePage } from 'libs/newerHomePage';
 import {
   readStoredPageCursors,
   writeStoredPageCursors,
@@ -71,8 +72,13 @@ function useInitialHomePage(initialHome: HomePageInitialData | null) {
   return { requestedPage, afterParam, useServerPageOne };
 }
 
-const Home: NextPage<HomePageProps> = ({ initialHome }) => {
+const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
   const router = useRouter();
+  const [newerHome, setNewerHome] = useState<HomePageInitialData | null>(null);
+  const initialHome =
+    newerHome && (!serverHome || newerHome.builtAt > serverHome.builtAt)
+      ? newerHome
+      : serverHome;
   const { requestedPage, afterParam, useServerPageOne } =
     useInitialHomePage(initialHome);
 
@@ -111,6 +117,13 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
     setReloadToken((token) => token + 1);
   }, []);
 
+  /** New reviews shift every page, so cursors from an older list are dropped. */
+  const startCursorsFrom = useCallback((secondPageCursor: string) => {
+    if (pageCursorsRef.current.get(2) === secondPageCursor) return;
+    pageCursorsRef.current = new Map([[2, secondPageCursor]]);
+    writeStoredPageCursors(pageCursorsRef.current);
+  }, []);
+
   useEffect(() => {
     if (cursorsHydratedRef.current) return;
     cursorsHydratedRef.current = true;
@@ -118,10 +131,34 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
       pageCursorsRef.current.set(page, cursor);
     }
     if (seeded?.nextPageCursorEncoded) {
-      pageCursorsRef.current.set(2, seeded.nextPageCursorEncoded);
-      writeStoredPageCursors(pageCursorsRef.current);
+      startCursorsFrom(seeded.nextPageCursorEncoded);
     }
-  }, [seeded?.nextPageCursorEncoded]);
+  }, [seeded?.nextPageCursorEncoded, startCursorsFrom]);
+
+  const shownBuiltAt = useServerPageOne ? initialHome?.builtAt : undefined;
+  useEffect(() => {
+    if (!router.isReady || shownBuiltAt == null) return;
+
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchNewerHomePage(shownBuiltAt, window.__NEXT_DATA__.buildId)
+        .then((home) => {
+          if (home && !cancelled) setNewerHome(home);
+        })
+        .catch((error) => {
+          console.warn('Could not check for new reviews:', error);
+        });
+    };
+
+    refresh();
+    // Phones keep tabs open for days.
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [router.isReady, shownBuiltAt]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -137,6 +174,9 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
         setCollectionStats(initialHome.stats);
         setTotalReviews(initialHome.count);
         setListPagination(initialHome.listPagination);
+        if (initialHome.nextPageCursorEncoded) {
+          startCursorsFrom(initialHome.nextPageCursorEncoded);
+        }
         setLoadError(false);
         setLoading(false);
       }
@@ -242,6 +282,7 @@ const Home: NextPage<HomePageProps> = ({ initialHome }) => {
     reloadToken,
     router,
     initialHome,
+    startCursorsFrom,
   ]);
 
   function goToPage(page: number) {

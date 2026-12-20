@@ -9,7 +9,8 @@ import {
 import { PAGE_REVALIDATE_SECONDS } from 'libs/pageCache';
 
 function toInitialData(
-  data: Awaited<ReturnType<typeof fetchHomePageAdmin>>
+  data: Awaited<ReturnType<typeof fetchHomePageAdmin>>,
+  builtAt: number
 ): HomePageInitialData {
   const listPagination =
     data.totalPages > 1 && data.nextPageCursorEncoded
@@ -19,6 +20,7 @@ function toInitialData(
       : undefined;
 
   return {
+    builtAt,
     count: data.count,
     totalPages: data.totalPages,
     nextPageCursorEncoded: data.nextPageCursorEncoded,
@@ -31,9 +33,10 @@ function toInitialData(
 
 export const getHomeStaticProps: GetStaticProps<HomePageProps> = async () => {
   try {
+    const builtAt = Date.now();
     const data = await fetchHomePageAdmin(HOME_PAGE_SIZE);
     return {
-      props: { initialHome: toInitialData(data) },
+      props: { initialHome: toInitialData(data, builtAt) },
       revalidate: PAGE_REVALIDATE_SECONDS,
     };
   } catch (error) {

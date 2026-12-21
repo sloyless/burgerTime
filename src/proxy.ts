@@ -8,17 +8,19 @@ import { getSiteOrigin } from 'utils/siteUrl';
  */
 const DEFAULT_HOST = /\.hosted\.app$/i;
 
-function hostsOf(request: NextRequest): string[] {
-  return ['host', 'x-forwarded-host']
-    .map((name) => request.headers.get(name)?.split(',')[0].trim())
-    .filter((host): host is string => Boolean(host))
-    .map((host) => host.replace(/:\d+$/, ''));
+/**
+ * The address the visitor asked for. App Hosting sets `host` to its internal
+ * Cloud Run address on every request and passes the visitor's address in
+ * `x-forwarded-host`; `host` is only used where that is missing (local runs).
+ */
+function requestedHost(request: NextRequest): string {
+  const header =
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  return (header?.split(',')[0] ?? '').trim().replace(/:\d+$/, '');
 }
 
-/** Every host the request names must be the default one, so a request for burgertime.app can never redirect to itself. */
 function isDefaultHostRequest(request: NextRequest): boolean {
-  const hosts = hostsOf(request);
-  return hosts.length > 0 && hosts.every((host) => DEFAULT_HOST.test(host));
+  return DEFAULT_HOST.test(requestedHost(request));
 }
 
 /**
@@ -37,42 +39,8 @@ const PROBE_PATTERNS = [
   /\/\.(?!well-known\/)/,
 ];
 
-/**
- * TEMPORARY: shows which host headers App Hosting passes on, so the default
- * host redirect above can be fixed. Only answers `?debug-hosts=1`, and is
- * never cached. Remove once the redirect works.
- */
-const DEBUG_HOST_HEADERS = [
-  'host',
-  'x-forwarded-host',
-  'forwarded',
-  'x-forwarded-proto',
-  'x-fah-original-host',
-  'x-original-host',
-];
-
-function debugHostsResponse(request: NextRequest): NextResponse {
-  const seen: Record<string, string | null> = {
-    'nextUrl.host': request.nextUrl.host,
-  };
-  for (const name of DEBUG_HOST_HEADERS) {
-    seen[name] = request.headers.get(name);
-  }
-  // Any other header that mentions a host, in case it has another name.
-  for (const [name, value] of request.headers) {
-    if (name in seen) continue;
-    if (/host|forward|origin/i.test(name)) seen[name] = value;
-  }
-  return NextResponse.json(seen, {
-    headers: { 'Cache-Control': 'private, no-store' },
-  });
-}
-
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (request.nextUrl.searchParams.get('debug-hosts') === '1') {
-    return debugHostsResponse(request);
-  }
   if (isDefaultHostRequest(request)) {
     return NextResponse.redirect(`${getSiteOrigin()}${pathname}${search}`, 301);
   }

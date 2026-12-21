@@ -37,8 +37,42 @@ const PROBE_PATTERNS = [
   /\/\.(?!well-known\/)/,
 ];
 
+/**
+ * TEMPORARY: shows which host headers App Hosting passes on, so the default
+ * host redirect above can be fixed. Only answers `?debug-hosts=1`, and is
+ * never cached. Remove once the redirect works.
+ */
+const DEBUG_HOST_HEADERS = [
+  'host',
+  'x-forwarded-host',
+  'forwarded',
+  'x-forwarded-proto',
+  'x-fah-original-host',
+  'x-original-host',
+];
+
+function debugHostsResponse(request: NextRequest): NextResponse {
+  const seen: Record<string, string | null> = {
+    'nextUrl.host': request.nextUrl.host,
+  };
+  for (const name of DEBUG_HOST_HEADERS) {
+    seen[name] = request.headers.get(name);
+  }
+  // Any other header that mentions a host, in case it has another name.
+  for (const [name, value] of request.headers) {
+    if (name in seen) continue;
+    if (/host|forward|origin/i.test(name)) seen[name] = value;
+  }
+  return NextResponse.json(seen, {
+    headers: { 'Cache-Control': 'private, no-store' },
+  });
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (request.nextUrl.searchParams.get('debug-hosts') === '1') {
+    return debugHostsResponse(request);
+  }
   if (isDefaultHostRequest(request)) {
     return NextResponse.redirect(`${getSiteOrigin()}${pathname}${search}`, 301);
   }

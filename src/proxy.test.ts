@@ -7,27 +7,31 @@ function request(path: string, headers: Record<string, string>) {
   return new NextRequest(`https://${headers.host}${path}`, { headers });
 }
 
+// What App Hosting sends: `host` is always its internal Cloud Run address.
+const CLOUD_RUN_HOST = 'burgertime-1019423437222.us-central1.run.app';
+const DEFAULT_HOST = 'burgertime--burgertime-48011.us-central1.hosted.app';
+
 test('the App Hosting address redirects to the site', () => {
-  const response = proxy(
-    request('/about?x=1', {
-      host: 'burgertime--burgertime-48011.us-central1.hosted.app',
-    })
-  );
-  expect(response.status).toBe(301);
-  expect(response.headers.get('location')).toBe(
-    'https://burgertime.app/about?x=1'
-  );
+  const cases: Record<string, string>[] = [
+    { host: CLOUD_RUN_HOST, 'x-forwarded-host': DEFAULT_HOST },
+    { host: DEFAULT_HOST },
+  ];
+  for (const headers of cases) {
+    const response = proxy(request('/about?x=1', headers));
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe(
+      'https://burgertime.app/about?x=1'
+    );
+  }
 });
 
 test('the site itself is never redirected', () => {
   const cases: Record<string, string>[] = [
+    { host: CLOUD_RUN_HOST, 'x-forwarded-host': 'burgertime.app' },
     { host: 'burgertime.app' },
     { host: 'localhost:3000' },
-    // A request for the site that reached the server under the default host.
-    {
-      host: 'burgertime--burgertime-48011.us-central1.hosted.app',
-      'x-forwarded-host': 'burgertime.app',
-    },
+    // x-forwarded-host decides, whatever `host` says.
+    { host: DEFAULT_HOST, 'x-forwarded-host': 'burgertime.app' },
   ];
   for (const headers of cases) {
     const response = proxy(request('/about', headers));
@@ -39,18 +43,4 @@ test('the site itself is never redirected', () => {
 test('probes for files the site has not got get an empty 404', () => {
   const response = proxy(request('/wp-login.php', { host: 'burgertime.app' }));
   expect(response.status).toBe(404);
-});
-
-test('the temporary host report lists the host headers', async () => {
-  const response = proxy(
-    request('/?debug-hosts=1', {
-      host: 'a.hosted.app',
-      'x-forwarded-host': 'burgertime.app',
-    })
-  );
-  expect(response.headers.get('cache-control')).toBe('private, no-store');
-  expect(await response.json()).toMatchObject({
-    host: 'a.hosted.app',
-    'x-forwarded-host': 'burgertime.app',
-  });
 });

@@ -11,7 +11,7 @@
     "backfill:totals": "node scripts/backfill-burger-totals.mjs",
     "rebuild:meta": "node scripts/rebuild-site-meta.mjs",
     "db:sync": "node scripts/db-sync.mjs",
-    "deploy": "bash scripts/wrap-next-bin-for-hosting.sh && yarn build && firebase deploy --only hosting",
+    "deploy": "firebase deploy --only apphosting",
     "test": "vitest run",
     "ci": "yarn tsc && yarn lint && yarn test",
     "validate": "yarn format && yarn tsc && yarn lint",

@@ -16,12 +16,6 @@ async function fetchLiveHome(): Promise<HomePageInitialData> {
     pageItems: data.pageItems as ServerBurger[],
     topTen: data.topTen as ServerBurger[],
     stats: data.stats,
-    listPagination:
-      data.totalPages > 1 && data.nextPageCursorEncoded
-        ? {
-            next: `/?page=2&after=${encodeURIComponent(data.nextPageCursorEncoded)}`,
-          }
-        : undefined,
   };
 }
 

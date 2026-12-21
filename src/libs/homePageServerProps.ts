@@ -12,13 +12,6 @@ function toInitialData(
   data: Awaited<ReturnType<typeof fetchHomePageAdmin>>,
   builtAt: number
 ): HomePageInitialData {
-  const listPagination =
-    data.totalPages > 1 && data.nextPageCursorEncoded
-      ? {
-          next: `/?page=2&after=${encodeURIComponent(data.nextPageCursorEncoded)}`,
-        }
-      : undefined;
-
   return {
     builtAt,
     count: data.count,
@@ -27,7 +20,6 @@ function toInitialData(
     pageItems: data.pageItems,
     topTen: data.topTen,
     stats: data.stats,
-    listPagination,
   };
 }
 

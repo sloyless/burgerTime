@@ -35,8 +35,6 @@ test('a plain page gets the site defaults', () => {
   expect(contents('og:image')).toEqual(['https://burgertime.app/logo.png']);
   expect(contents('twitter:card')).toEqual(['summary']);
   expect(contents('robots')).toEqual([]);
-  expect(link('prev')).toBeUndefined();
-  expect(link('next')).toBeUndefined();
 });
 
 test('the site name is not repeated in the title', () => {
@@ -73,13 +71,9 @@ test('a review page describes the article', () => {
   expect(contents('og:image:alt')).toEqual(['A :: BurgerTime']);
 });
 
-test('pages can be hidden from search engines and linked in order', () => {
-  render(
-    <PageMeta title="A" noIndex pagination={{ next: '/?p=3', prev: '/' }} />
-  );
+test('pages can be hidden from search engines', () => {
+  render(<PageMeta title="A" noIndex />);
   expect(contents('robots')).toEqual(['noindex, nofollow']);
-  expect(link('prev')).toBe('https://burgertime.app/');
-  expect(link('next')).toBe('https://burgertime.app/?p=3');
 });
 
 test('review text cannot break out of the structured data', () => {

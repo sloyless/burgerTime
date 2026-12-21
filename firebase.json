@@ -29,5 +29,16 @@
         "firebase-debug.*.log"
       ]
     }
-  ]
+  ],
+  "hosting": {
+    "site": "burgertime-48011",
+    "public": "hosting-redirect",
+    "redirects": [
+      {
+        "regex": "^/(?P<path>.*)$",
+        "destination": "https://burgertime.app/:path",
+        "type": 301
+      }
+    ]
+  }
 }

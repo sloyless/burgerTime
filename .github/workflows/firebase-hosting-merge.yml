@@ -1,7 +1,7 @@
-# Deploy production Hosting on push to main
+# Deploy to Firebase App Hosting on push to main
 # https://github.com/firebase/firebase-tools
 
-name: Deploy to Firebase Hosting on merge
+name: Deploy to Firebase App Hosting on merge
 
 on:
   push:
@@ -19,6 +19,3 @@ jobs:
       contents: read
     uses: ./.github/workflows/firebase-hosting-reusable.yml
     secrets: inherit
-    with:
-      channelId: live
-      disableComment: true

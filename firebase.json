@@ -16,28 +16,18 @@
   "storage": {
     "rules": "storage.rules"
   },
-  "hosting": {
-    "source": ".",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "headers": [
-      {
-        "source": "/_next/static/**",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
-          }
-        ]
-      }
-    ],
-    "rewrites": [
-      {
-        "source": "/__/auth/**",
-        "destination": "https://burgertime-48011.firebaseapp.com/__/auth/**"
-      }
-    ],
-    "frameworksBackend": {
-      "region": "us-east1"
+  "apphosting": [
+    {
+      "backendId": "burgertime",
+      "rootDir": ".",
+      "ignore": [
+        "node_modules",
+        ".git",
+        ".next",
+        ".firebase",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
     }
-  }
+  ]
 }

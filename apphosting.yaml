@@ -1,0 +1,20 @@
+# Firebase App Hosting: https://firebase.google.com/docs/app-hosting/configure
+runConfig:
+  # 0 lets the server sleep when nobody visits (no idle cost). 1 keeps one
+  # warm, which avoids a few slow seconds on the first visit after a quiet spell.
+  minInstances: 0
+  # A small site: this caps cost if a bot floods it.
+  maxInstances: 4
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 1024
+
+# The Firebase web config comes from App Hosting (FIREBASE_WEBAPP_CONFIG); see
+# next.config.js. None of these are secret: they end up in the browser bundle.
+env:
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://burgertime.app
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: burgertime.app
+  - variable: NEXT_PUBLIC_ADMIN_UID
+    value: HN7f9PmeCgg3nd8WRFb6EhJVPnl2

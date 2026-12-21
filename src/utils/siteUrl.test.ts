@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  buildAboutPageSchema,
+  buildHomePageSchema,
   buildSiteAuthorSchema,
   getSiteAuthor,
   getSiteName,
@@ -36,4 +38,26 @@ test('the author links to the about page', () => {
     url: author.url,
   });
   expect(getSiteName()).toBe('BurgerTime');
+});
+
+test('the home page names the site and its publisher', () => {
+  const graph = buildHomePageSchema()['@graph'] as Record<string, unknown>[];
+  expect(graph.map((node) => node['@type'])).toEqual([
+    'WebSite',
+    'Organization',
+  ]);
+  expect(graph[0]).toMatchObject({
+    name: 'BurgerTime',
+    url: 'https://burgertime.app/',
+    publisher: { '@id': 'https://burgertime.app/#organization' },
+  });
+  expect(graph[1]['@id']).toBe('https://burgertime.app/#organization');
+});
+
+test('the about page is the author profile', () => {
+  expect(buildAboutPageSchema()).toMatchObject({
+    '@type': 'ProfilePage',
+    url: 'https://burgertime.app/about',
+    mainEntity: buildSiteAuthorSchema(),
+  });
 });

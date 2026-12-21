@@ -7,6 +7,7 @@ import type { MenuProps } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faBurger,
+  faList,
   faMagnifyingGlass,
   faRightFromBracket,
   faUtensils,
@@ -65,6 +66,12 @@ function NavBar() {
   }
 
   const navLinks = [
+    {
+      title: 'All reviews',
+      path: '/reviews',
+      icon: faList,
+      active: router.pathname === '/reviews',
+    },
     {
       title: 'Search',
       path: '/search',

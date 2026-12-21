@@ -12,7 +12,6 @@ export type HomePageInitialData = {
   pageItems: ServerBurger[];
   topTen: ServerBurger[];
   stats: BurgerCollectionStats | null;
-  listPagination?: { prev?: string; next?: string };
 };
 
 export type HomePageProps = {

@@ -34,22 +34,11 @@ import {
   isBurgerInTopTenLookup,
 } from 'libs/topTenMatch';
 import { serverBurgerToBurger } from 'utils/serverBurger';
+import { buildHomePageSchema } from 'utils/siteUrl';
 
 export { getHomeStaticProps as getStaticProps } from 'libs/homePageServerProps';
 
 const PAGE_SIZE = HOME_PAGE_SIZE;
-
-function homeReviewListPath(
-  page: number,
-  cursors: Map<number, string>
-): string {
-  if (page <= 1) return '/';
-  const after = cursors.get(page);
-  if (after) {
-    return `/?page=${page}&after=${encodeURIComponent(after)}`;
-  }
-  return `/?page=${page}`;
-}
 
 function burgersFromInitial(initial: HomePageInitialData): {
   pageItems: Burger[];
@@ -69,18 +58,6 @@ function newestHome(
   if (!newerHome) return serverHome;
   if (!serverHome || newerHome.builtAt > serverHome.builtAt) return newerHome;
   return serverHome;
-}
-
-function listPaginationFor(
-  page: number,
-  totalPages: number,
-  cursors: Map<number, string>
-): HomePageInitialData['listPagination'] {
-  if (totalPages <= 1) return undefined;
-  return {
-    prev: page > 1 ? homeReviewListPath(page - 1, cursors) : undefined,
-    next: page < totalPages ? homeReviewListPath(page + 1, cursors) : undefined,
-  };
 }
 
 /** Totals already on the page, so loading another page can skip them. */
@@ -178,6 +155,14 @@ function HomeReviews({
             />
           </div>
         )}
+        <p className="text-center font-sans">
+          <Link
+            href="/reviews"
+            className="font-medium text-brand-700 hover:text-brand-800"
+          >
+            Browse all {totalReviews} reviews
+          </Link>
+        </p>
       </div>
       <aside className="mt-10 min-w-0 lg:mt-0 lg:w-80 lg:shrink-0">
         <div className="lg:hidden">
@@ -223,9 +208,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
   const [collectionStats, setCollectionStats] =
     useState<BurgerCollectionStats | null>(() => seeded?.stats ?? null);
   const [totalReviews, setTotalReviews] = useState(() => seeded?.count ?? 0);
-  const [listPagination, setListPagination] = useState<
-    HomePageInitialData['listPagination']
-  >(() => seeded?.listPagination);
   const pageCursorsRef = useRef<Map<number, string>>(new Map());
   const cursorsHydratedRef = useRef(false);
   /** Server-rendered page 1 currently on screen, if any. */
@@ -299,7 +281,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
         setTopTenBurgers(burgers.topTen);
         setCollectionStats(initialHome.stats);
         setTotalReviews(initialHome.count);
-        setListPagination(initialHome.listPagination);
         if (initialHome.nextPageCursorEncoded) {
           startCursorsFrom(initialHome.nextPageCursorEncoded);
         }
@@ -359,9 +340,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
           setCollectionStats(data.stats);
         }
         setPageItems(data.count > 0 ? data.pageItems : []);
-        setListPagination(
-          listPaginationFor(page, data.totalPages, pageCursorsRef.current)
-        );
       } catch (error) {
         if (!cancelled) {
           console.error('Failed to load burgers:', error);
@@ -369,7 +347,6 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
           setTotalReviews(0);
           setTopTenBurgers([]);
           setPageItems([]);
-          setListPagination(undefined);
         }
       } finally {
         window.clearTimeout(timeoutId);
@@ -450,11 +427,13 @@ const Home: NextPage<HomePageProps> = ({ initialHome: serverHome }) => {
     <Layout>
       <PageMeta
         title={
-          currentPage > 1 ? `BurgerTime — Page ${currentPage}` : 'BurgerTime'
+          currentPage > 1
+            ? `BurgerTime — Page ${currentPage}`
+            : 'BurgerTime — NYC Cheeseburger Reviews & Ratings'
         }
         canonicalPath="/"
         noIndex={currentPage > 1}
-        pagination={!loading ? listPagination : undefined}
+        jsonLd={currentPage > 1 ? undefined : buildHomePageSchema()}
       />
       <div id="home-hero">
         <header className="pt-4 pb-2 text-center md:pt-6">

@@ -8,6 +8,7 @@ import {
 } from '@fortawesome/free-brands-svg-icons';
 import { Layout } from 'layout';
 import PageMeta from 'components/PageMeta';
+import { buildAboutPageSchema } from 'utils/siteUrl';
 
 const About: NextPage = () => {
   return (
@@ -15,6 +16,7 @@ const About: NextPage = () => {
       <PageMeta
         title="About BurgerTime"
         description="What BurgerTime is, why it exists, and who is eating all those burgers."
+        jsonLd={buildAboutPageSchema()}
       />
       <main className="mx-auto prose max-w-3xl py-8 prose-stone prose-headings:font-serif prose-headings:font-bold prose-a:text-brand-700 prose-a:no-underline hover:prose-a:text-brand-800">
         <h1>About BurgerTime</h1>
@@ -42,8 +44,8 @@ const About: NextPage = () => {
         <p>Yep.</p>
         <h2>Who are you?</h2>
         <p>
-          <a href="https://seanloyless.com" rel="nofollow" target="_blank">
-            I&apos;m Sean.
+          <a href="https://seanloyless.com" rel="me noopener" target="_blank">
+            I&apos;m Sean Loyless.
           </a>{' '}
           I live in NYC and I make websites and apps.
         </p>
@@ -51,7 +53,7 @@ const About: NextPage = () => {
           <li>
             <a
               href="https://linkedin.com/in/seanloyless/"
-              rel="nofollow"
+              rel="me noopener"
               title="LinkedIn"
               className="text-brand-700 hover:text-brand-800"
               target="_blank"
@@ -62,7 +64,7 @@ const About: NextPage = () => {
           <li>
             <a
               href="https://instagram.com/CrudeBaron"
-              rel="nofollow"
+              rel="me noopener"
               title="Instagram"
               className="text-brand-700 hover:text-brand-800"
               target="_blank"
@@ -73,7 +75,7 @@ const About: NextPage = () => {
           <li>
             <a
               href="https://github.com/sloyless"
-              rel="nofollow"
+              rel="me noopener"
               title="GitHub"
               className="text-brand-700 hover:text-brand-800"
               target="_blank"

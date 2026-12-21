@@ -59,3 +59,42 @@ export function buildSiteAuthorSchema(): Record<string, unknown> {
     sameAs: [...author.sameAs],
   };
 }
+
+/**
+ * WebSite and Organization for the home page. Google reads the WebSite name
+ * as the site name it shows in results.
+ */
+export function buildHomePageSchema(): Record<string, unknown> {
+  const home = toAbsoluteUrl('/');
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${home}#website`,
+        name: SITE_NAME,
+        url: home,
+        inLanguage: 'en-US',
+        publisher: { '@id': `${home}#organization` },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${home}#organization`,
+        name: SITE_NAME,
+        url: home,
+        logo: { '@type': 'ImageObject', url: toAbsoluteUrl('/logo.png') },
+        founder: buildSiteAuthorSchema(),
+      },
+    ],
+  };
+}
+
+/** The about page is the author's profile: every review's author links to it. */
+export function buildAboutPageSchema(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: toAbsoluteUrl('/about'),
+    mainEntity: buildSiteAuthorSchema(),
+  };
+}

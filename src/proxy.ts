@@ -1,5 +1,26 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { getSiteOrigin } from 'utils/siteUrl';
+
+/**
+ * App Hosting also serves the site at its own *.hosted.app address. Search
+ * engines should only see burgertime.app, so that address redirects there.
+ */
+const DEFAULT_HOST = /\.hosted\.app$/i;
+
+function hostsOf(request: NextRequest): string[] {
+  return ['host', 'x-forwarded-host']
+    .map((name) => request.headers.get(name)?.split(',')[0].trim())
+    .filter((host): host is string => Boolean(host))
+    .map((host) => host.replace(/:\d+$/, ''));
+}
+
+/** Every host the request names must be the default one, so a request for burgertime.app can never redirect to itself. */
+function isDefaultHostRequest(request: NextRequest): boolean {
+  const hosts = hostsOf(request);
+  return hosts.length > 0 && hosts.every((host) => DEFAULT_HOST.test(host));
+}
+
 /**
  * Bots scan every site for PHP, WordPress and leaked config files. This site
  * has none of those, so answer such paths with an empty 404 before any page
@@ -17,7 +38,10 @@ const PROBE_PATTERNS = [
 ];
 
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  if (isDefaultHostRequest(request)) {
+    return NextResponse.redirect(`${getSiteOrigin()}${pathname}${search}`, 301);
+  }
   if (PROBE_PATTERNS.some((pattern) => pattern.test(pathname))) {
     return new NextResponse(null, {
       status: 404,

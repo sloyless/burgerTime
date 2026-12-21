@@ -1,4 +1,6 @@
 const REGION_ZIP = /^([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/;
+/** State and ZIP at the end, after a comma or a space. */
+const TRAILING_REGION_ZIP = /^(.+?)[\s,]+([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/;
 
 /**
  * Splits "101 E 19th St, New York, NY 10003" (street, locality, region ZIP)
@@ -22,11 +24,25 @@ function splitUsAddress(address: string) {
   };
 }
 
+/**
+ * For "41 St Marks Pl New York, NY 10003", where the street and city run
+ * together: the state and ZIP can still be told apart.
+ */
+function splitRegionZip(address: string) {
+  const match = TRAILING_REGION_ZIP.exec(address);
+  if (!match) return null;
+  return {
+    streetAddress: match[1].replace(/,\s*$/, '').trim(),
+    addressRegion: match[2].toUpperCase(),
+    postalCode: match[3],
+  };
+}
+
 export function postalAddressFromText(
   address: string
 ): Record<string, unknown> {
   const trimmed = address.trim();
-  const parts = splitUsAddress(trimmed);
+  const parts = splitUsAddress(trimmed) ?? splitRegionZip(trimmed);
 
   return {
     '@type': 'PostalAddress',

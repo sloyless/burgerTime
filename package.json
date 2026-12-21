@@ -12,6 +12,7 @@
     "rebuild:meta": "node scripts/rebuild-site-meta.mjs",
     "db:sync": "node scripts/db-sync.mjs",
     "deploy": "firebase deploy --only apphosting",
+    "deploy:redirect": "firebase deploy --only hosting",
     "test": "vitest run",
     "ci": "yarn tsc && yarn lint && yarn test",
     "validate": "yarn format && yarn tsc && yarn lint",

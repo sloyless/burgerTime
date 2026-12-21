@@ -3,7 +3,7 @@ import { toAbsoluteUrl } from 'utils/siteUrl';
 import type { ServerBurger } from 'utils/serverBurger';
 import { serverBurgerToBurger } from 'utils/serverBurger';
 
-const STATIC_PATHS = ['/', '/about'];
+const STATIC_PATHS = ['/', '/reviews', '/about'];
 
 function escapeXml(value: string): string {
   return value

@@ -10,6 +10,7 @@ test('the sitemap lists the fixed pages and every review', () => {
   const links = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   expect(links).toEqual([
     'https://burgertime.app/',
+    'https://burgertime.app/reviews',
     'https://burgertime.app/about',
     'https://burgertime.app/burger/a&amp;b',
     'https://burgertime.app/burger/b-2026-01-02',

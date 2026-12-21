@@ -40,3 +40,17 @@ test('probes for files the site has not got get an empty 404', () => {
   const response = proxy(request('/wp-login.php', { host: 'burgertime.app' }));
   expect(response.status).toBe(404);
 });
+
+test('the temporary host report lists the host headers', async () => {
+  const response = proxy(
+    request('/?debug-hosts=1', {
+      host: 'a.hosted.app',
+      'x-forwarded-host': 'burgertime.app',
+    })
+  );
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect(await response.json()).toMatchObject({
+    host: 'a.hosted.app',
+    'x-forwarded-host': 'burgertime.app',
+  });
+});
